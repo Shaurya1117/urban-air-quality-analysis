@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Urban Air Quality Dashboard — 2019–2023</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #0d1117;
+    --surface:  #161b22;
+    --surface2: #1e2530;
+    --border:   #30363d;
+    --text:     #e6edf3;
+    --muted:    #8b949e;
+    --accent:   #e8593c;
+    --blue:     #3b8bd4;
+    --green:    #1d9e75;
+    --amber:    #ba7517;
+    --purple:   #7f77dd;
+    --teal:     #1d9e75;
+    --font:     'DM Sans', sans-serif;
+    --mono:     'DM Mono', monospace;
+    --r:        10px;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 600; color: #fff;
+  }
+  .header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.3px; }
+  .header-sub { font-size: 12px; color: var(--muted); margin-top: 1px; }
+  .badge {
+    background: rgba(232,89,60,0.15); color: var(--accent);
+    border: 1px solid rgba(232,89,60,0.3);
+    padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 500;
+  }
+
+  /* ── Nav tabs ── */
+  .nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 32px;
+    display: flex; gap: 4px;
+  }
+  .tab {
+    padding: 10px 18px;
+    font-size: 13px; font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    background: none; border-top: none; border-left: none; border-right: none;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Main layout ── */
+  .main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* ── KPI Cards ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .kpi::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--kpi-color, var(--accent));
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+  .kpi-value { font-size: 28px; font-weight: 600; font-family: var(--mono); line-height: 1; }
+  .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .kpi-trend { font-size: 11px; margin-top: 4px; }
+  .kpi-trend.up { color: var(--accent); }
+  .kpi-trend.down { color: var(--green); }
+
+  /* ── Grid layouts ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+  .grid-12 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 20px; }
+  .grid-21 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-bottom: 20px; }
+
+  /* ── Card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 600;
+    color: var(--text);
+    margin-bottom: 4px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .card-sub { font-size: 11px; color: var(--muted); margin-bottom: 16px; }
+
+  /* ── Controls ── */
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; align-items: center; }
+  .control-label { font-size: 12px; color: var(--muted); }
+  select, input[type=range] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-family: var(--font);
+    cursor: pointer;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+
+  /* ── Table ── */
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  thead th {
+    text-align: left; padding: 8px 12px;
+    background: var(--surface2);
+    color: var(--muted);
+    font-weight: 500;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+  }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+
+  /* ── AQI Pill ── */
+  .aqi-pill {
+    display: inline-block;
+    padding: 2px 8px; border-radius: 12px;
+    font-size: 10px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .aqi-good     { background: rgba(29,158,117,0.2); color: #1d9e75; }
+  .aqi-moderate { background: rgba(99,153,34,0.2);  color: #8dc728; }
+  .aqi-usg      { background: rgba(186,117,23,0.2); color: #ba7517; }
+  .aqi-unhealthy{ background: rgba(232,89,60,0.2);  color: #e8593c; }
+  .aqi-very     { background: rgba(163,45,45,0.2);  color: #e24b4b; }
+  .aqi-hazardous{ background: rgba(80,19,19,0.5);   color: #f07070; }
+
+  /* ── Bar fill ── */
+  .bar-fill-wrap { display: flex; align-items: center; gap: 8px; }
+  .bar-fill { height: 6px; border-radius: 3px; background: var(--accent); flex-shrink: 0; }
+  .bar-val { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* ── City selector pills ── */
+  .city-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .city-pill {
+    padding: 4px 12px; border-radius: 20px;
+    font-size: 11px; cursor: pointer;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    background: none;
+    transition: all 0.15s;
+  }
+  .city-pill:hover { border-color: var(--accent); color: var(--text); }
+  .city-pill.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* ── Chart container ── */
+  .chart-wrap { position: relative; }
+  canvas { max-width: 100%; }
+
+  /* ── Insight box ── */
+  .insight {
+    background: rgba(232,89,60,0.07);
+    border: 1px solid rgba(232,89,60,0.2);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--r);
+    padding: 14px 16px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+  .insight strong { color: var(--text); }
+
+  /* ── Progress rings ── */
+  .ring-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .ring-item { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .ring-label { font-size: 11px; color: var(--muted); text-align: center; }
+  .ring-val { font-size: 13px; font-weight: 600; font-family: var(--mono); }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* ── Policy badge ── */
+  .policy-row { display: flex; flex-direction: column; gap: 10px; }
+  .policy-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .policy-city { font-size: 11px; color: var(--accent); font-weight: 600; text-transform: uppercase; }
+  .policy-name { font-size: 13px; font-weight: 500; }
+  .policy-date { font-size: 11px; color: var(--muted); }
+  .policy-reduction {
+    background: rgba(29,158,117,0.15);
+    color: var(--green);
+    border: 1px solid rgba(29,158,117,0.3);
+    padding: 4px 10px; border-radius: 20px;
+    font-size: 12px; font-weight: 600;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 900px) {
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+    .grid-2, .grid-3, .grid-12, .grid-21 { grid-template-columns: 1fr; }
+    .main { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">AQ</div>
+    <div>
+      <div class="header h1" style="font-size:17px;font-weight:600">Urban Air Quality Dashboard</div>
+      <div class="header-sub">15 Cities · 27,375 Daily Records · 2019–2023</div>
+    </div>
+  </div>
+  <span class="badge">● Live Analysis</span>
+</div>
+
+<div class="nav">
+  <button class="tab active" onclick="switchTab('overview')">Overview</button>
+  <button class="tab" onclick="switchTab('trends')">Trends</button>
+  <button class="tab" onclick="switchTab('health')">Health Impact</button>
+  <button class="tab" onclick="switchTab('policy')">Policy</button>
+  <button class="tab" onclick="switchTab('explorer')">City Explorer</button>
+</div>
+
+<div class="main">
+
+<!-- ══════════════════════════════════════════════════════ OVERVIEW ══ -->
+<div id="page-overview" class="page active">
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color:#e8593c">
+      <div class="kpi-label">Most Polluted City</div>
+      <div class="kpi-value" style="font-size:22px">Delhi</div>
+      <div class="kpi-sub">93.2 μg/m³ mean PM2.5</div>
+      <div class="kpi-trend up">6.2× WHO guideline</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#1d9e75">
+      <div class="kpi-label">Cleanest City</div>
+      <div class="kpi-value" style="font-size:22px">Stockholm</div>
+      <div class="kpi-sub">7.6 μg/m³ mean PM2.5</div>
+      <div class="kpi-trend down">Below WHO guideline</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#ba7517">
+      <div class="kpi-label">WHO Exceedance</div>
+      <div class="kpi-value">63%</div>
+      <div class="kpi-sub">of all days across cities</div>
+      <div class="kpi-trend up">Above 15 μg/m³</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#7f77dd">
+      <div class="kpi-label">Total Records</div>
+      <div class="kpi-value">27.4K</div>
+      <div class="kpi-sub">Daily readings, 5 years</div>
+      <div class="kpi-trend">15 cities, 6 pollutants</div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <strong>Key finding:</strong> Delhi's PM2.5 (93 μg/m³) is <strong>12× higher</strong> than Stockholm (7.6 μg/m³). 
+    Only Stockholm, Sydney, New York and Paris consistently meet WHO guidelines. 
+    Globally, <strong>63% of city-days</strong> exceed the WHO annual PM2.5 threshold of 15 μg/m³.
+  </div>
+
+  <div class="grid-21">
+    <div class="card">
+      <div class="card-title">PM2.5 Ranking — All Cities</div>
+      <div class="card-sub">Annual mean ± WHO guideline (15 μg/m³ dashed)</div>
+      <div class="chart-wrap"><canvas id="rankingChart" height="360"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">AQI Category Distribution</div>
+      <div class="card-sub">% of days per category (select city)</div>
+      <select id="catCitySelect" style="margin-bottom:12px;width:100%" onchange="updateCatChart()"></select>
+      <div class="chart-wrap"><canvas id="catChart" height="280"></canvas></div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">WHO Guideline Exceedance Rate</div>
+      <div class="card-sub">% of days exceeding 15 μg/m³ per city</div>
+      <div id="whoTable"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Green Cover vs. PM2.5</div>
+      <div class="card-sub">Higher green cover correlates with lower pollution</div>
+      <div class="chart-wrap"><canvas id="scatterChart" height="280"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ TRENDS ══ -->
+<div id="page-trends" class="page">
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color:#3b8bd4">
+      <div class="kpi-label">Peak Month</div>
+      <div class="kpi-value" style="font-size:22px">Mar</div>
+      <div class="kpi-sub">Highest avg PM2.5 globally</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#1d9e75">
+      <div class="kpi-label">Best Month</div>
+      <div class="kpi-value" style="font-size:22px">Sep</div>
+      <div class="kpi-sub">Lowest avg PM2.5 globally</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#ba7517">
+      <div class="kpi-label">Weekend Effect</div>
+      <div class="kpi-value">−12%</div>
+      <div class="kpi-sub">vs. weekday PM2.5</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#7f77dd">
+      <div class="kpi-label">5-yr Trend</div>
+      <div class="kpi-value">−2.1%</div>
+      <div class="kpi-sub">Annual avg improvement</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <div class="card-title">
+      Monthly PM2.5 Time Series
+      <div style="display:flex;gap:8px"></div>
+    </div>
+    <div class="card-sub">Select cities to compare (2019–2023)</div>
+    <div class="city-pills" id="trendCityPills"></div>
+    <div class="chart-wrap"><canvas id="trendChart" height="220"></canvas></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Seasonal PM2.5 Pattern</div>
+      <div class="card-sub">Average by season for selected city</div>
+      <select id="seasonCitySelect" style="margin-bottom:12px;width:100%" onchange="updateSeasonChart()"></select>
+      <div class="chart-wrap"><canvas id="seasonChart" height="220"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Year-over-Year Trend</div>
+      <div class="card-sub">Annual mean PM2.5 — improving cities highlighted</div>
+      <div class="chart-wrap"><canvas id="yoyChart" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ HEALTH ══ -->
+<div id="page-health" class="page">
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color:#e8593c">
+      <div class="kpi-label">Est. Premature Deaths</div>
+      <div class="kpi-value">7,006</div>
+      <div class="kpi-sub">Across all 15 cities, 5 years</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#ba7517">
+      <div class="kpi-label">Economic Cost</div>
+      <div class="kpi-value">$2.98T</div>
+      <div class="kpi-sub">VSL + medical, 2019–2023</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#3b8bd4">
+      <div class="kpi-label">Worst Affected City</div>
+      <div class="kpi-value" style="font-size:22px">Delhi</div>
+      <div class="kpi-sub">1,855 deaths attributed</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#1d9e75">
+      <div class="kpi-label">Least Affected City</div>
+      <div class="kpi-value" style="font-size:22px">Stockholm</div>
+      <div class="kpi-sub">16 deaths attributed</div>
+    </div>
+  </div>
+
+  <div class="insight">
+    <strong>Epidemiological relationship:</strong> Each +10 μg/m³ increase in PM2.5 is associated with 
+    <strong>+2.8 respiratory hospital admissions</strong> and <strong>+4.2 asthma ER visits</strong> per 100,000 people. 
+    Delhi's economic burden alone exceeds <strong>$813 billion</strong> over the 5-year period.
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Premature Deaths by City (5-Year Total)</div>
+      <div class="card-sub">Deaths attributable to PM2.5 exposure</div>
+      <div class="chart-wrap"><canvas id="deathsChart" height="320"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Hospital Admissions vs. PM2.5</div>
+      <div class="card-sub">Respiratory & cardiovascular per 100k population</div>
+      <div class="chart-wrap"><canvas id="admitsChart" height="320"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Health Impact Summary Table</div>
+    <div class="card-sub">All health & economic metrics by city</div>
+    <div class="tbl-wrap" id="healthTable"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ POLICY ══ -->
+<div id="page-policy" class="page">
+  <div class="kpi-row">
+    <div class="kpi" style="--kpi-color:#1d9e75">
+      <div class="kpi-label">Most Effective Policy</div>
+      <div class="kpi-value" style="font-size:16px">Coal Ban</div>
+      <div class="kpi-sub">Beijing — −22% PM2.5</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#3b8bd4">
+      <div class="kpi-label">Total Interventions</div>
+      <div class="kpi-value">12</div>
+      <div class="kpi-sub">Across 9 cities</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#ba7517">
+      <div class="kpi-label">Avg Reduction</div>
+      <div class="kpi-value">11%</div>
+      <div class="kpi-sub">Mean PM2.5 impact</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#7f77dd">
+      <div class="kpi-label">Permanent Policies</div>
+      <div class="kpi-value">10</div>
+      <div class="kpi-sub">Still in effect as of 2023</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Policy Effectiveness Comparison</div>
+      <div class="card-sub">Estimated PM2.5 reduction (%) per intervention</div>
+      <div class="chart-wrap"><canvas id="policyChart" height="320"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">All Policy Interventions</div>
+      <div class="card-sub">Ranked by effectiveness</div>
+      <div class="policy-row" id="policyList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════ EXPLORER ══ -->
+<div id="page-explorer" class="page">
+  <div class="controls">
+    <span class="control-label">Select City:</span>
+    <select id="explorerCity" onchange="updateExplorer()"></select>
+  </div>
+
+  <div class="kpi-row" id="explorerKPIs"></div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Monthly PM2.5 (2019–2023)</div>
+      <div class="card-sub" id="explorerTrendSub"></div>
+      <div class="chart-wrap"><canvas id="explorerTrend" height="220"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Seasonal Profile</div>
+      <div class="card-sub">Average PM2.5 per season</div>
+      <div class="chart-wrap"><canvas id="explorerSeason" height="220"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">AQI Category Breakdown</div>
+    <div class="card-sub">Distribution of air quality days (5 years)</div>
+    <div id="explorerCatBars" style="margin-top:12px"></div>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<script>
+const RAW = {"city_summary": [{"city": "Delhi", "mean_pm25": 93.22, "mean_aqi": 161.1, "country": "India", "lat": 28.6, "lon": 77.2, "pop": 33.0, "green_cover": 0.12, "industrial": 0.9, "pct_good": 0.8, "pct_hazardous": 0.3, "who_exceed": 98.8}, {"city": "Dhaka", "mean_pm25": 82.45, "mean_aqi": 150.84, "country": "Bangladesh", "lat": 23.8, "lon": 90.4, "pop": 22.0, "green_cover": 0.09, "industrial": 0.88, "pct_good": 1.8, "pct_hazardous": 0.1, "who_exceed": 96.9}, {"city": "Cairo", "mean_pm25": 70.0, "mean_aqi": 144.35, "country": "Egypt", "lat": 30.0, "lon": 31.2, "pop": 21.0, "green_cover": 0.07, "industrial": 0.8, "pct_good": 0.9, "pct_hazardous": 0.1, "who_exceed": 98.3}, {"city": "Lagos", "mean_pm25": 57.52, "mean_aqi": 130.78, "country": "Nigeria", "lat": 6.5, "lon": 3.4, "pop": 15.0, "green_cover": 0.1, "industrial": 0.7, "pct_good": 2.7, "pct_hazardous": 0.0, "who_exceed": 95.9}, {"city": "Beijing", "mean_pm25": 57.37, "mean_aqi": 124.44, "country": "China", "lat": 39.9, "lon": 116.4, "pop": 21.0, "green_cover": 0.15, "industrial": 0.85, "pct_good": 9.5, "pct_hazardous": 0.1, "who_exceed": 87.5}, {"city": "Mumbai", "mean_pm25": 46.89, "mean_aqi": 117.76, "country": "India", "lat": 19.1, "lon": 72.9, "pop": 20.0, "green_cover": 0.18, "industrial": 0.75, "pct_good": 5.1, "pct_hazardous": 0.0, "who_exceed": 92.4}, {"city": "Mexico City", "mean_pm25": 31.77, "mean_aqi": 92.25, "country": "Mexico", "lat": 19.4, "lon": -99.1, "pop": 22.0, "green_cover": 0.16, "industrial": 0.65, "pct_good": 14.4, "pct_hazardous": 0.0, "who_exceed": 79.3}, {"city": "S\u00e3o Paulo", "mean_pm25": 23.84, "mean_aqi": 72.9, "country": "Brazil", "lat": -23.5, "lon": -46.6, "pop": 22.0, "green_cover": 0.2, "industrial": 0.6, "pct_good": 25.8, "pct_hazardous": 0.0, "who_exceed": 67.1}, {"city": "Los Angeles", "mean_pm25": 19.76, "mean_aqi": 63.54, "country": "USA", "lat": 34.1, "lon": -118.2, "pop": 13.0, "green_cover": 0.22, "industrial": 0.5, "pct_good": 30.7, "pct_hazardous": 0.0, "who_exceed": 60.5}, {"city": "Tokyo", "mean_pm25": 14.62, "mean_aqi": 51.72, "country": "Japan", "lat": 35.7, "lon": 139.7, "pop": 14.0, "green_cover": 0.38, "industrial": 0.4, "pct_good": 39.9, "pct_hazardous": 0.0, "who_exceed": 47.8}, {"city": "London", "mean_pm25": 13.6, "mean_aqi": 49.31, "country": "UK", "lat": 51.5, "lon": -0.1, "pop": 9.0, "green_cover": 0.47, "industrial": 0.35, "pct_good": 44.3, "pct_hazardous": 0.0, "who_exceed": 43.2}, {"city": "Paris", "mean_pm25": 12.54, "mean_aqi": 47.2, "country": "France", "lat": 48.9, "lon": 2.3, "pop": 11.0, "green_cover": 0.5, "industrial": 0.28, "pct_good": 47.8, "pct_hazardous": 0.0, "who_exceed": 34.5}, {"city": "New York", "mean_pm25": 11.67, "mean_aqi": 43.91, "country": "USA", "lat": 40.7, "lon": -74.0, "pop": 8.0, "green_cover": 0.27, "industrial": 0.3, "pct_good": 52.0, "pct_hazardous": 0.0, "who_exceed": 31.5}, {"city": "Sydney", "mean_pm25": 9.57, "mean_aqi": 37.99, "country": "Australia", "lat": -33.9, "lon": 151.2, "pop": 5.0, "green_cover": 0.55, "industrial": 0.25, "pct_good": 67.8, "pct_hazardous": 0.0, "who_exceed": 14.4}, {"city": "Stockholm", "mean_pm25": 7.57, "mean_aqi": 31.17, "country": "Sweden", "lat": 59.3, "lon": 18.1, "pop": 1.0, "green_cover": 0.65, "industrial": 0.15, "pct_good": 84.1, "pct_hazardous": 0.0, "who_exceed": 0.8}], "monthly_ts": [{"ym": "2019-01", "city": "Beijing", "pm25": 81.72}, {"ym": "2019-01", "city": "Cairo", "pm25": 87.97}, {"ym": "2019-01", "city": "Delhi", "pm25": 125.19}, {"ym": "2019-01", "city": "Dhaka", "pm25": 105.71}, {"ym": "2019-01", "city": "Lagos", "pm25": 72.83}, {"ym": "2019-01", "city": "London", "pm25": 17.21}, {"ym": "2019-01", "city": "Los Angeles", "pm25": 26.1}, {"ym": "2019-01", "city": "Mexico City", "pm25": 40.64}, {"ym": "2019-01", "city": "Mumbai", "pm25": 61.88}, {"ym": "2019-01", "city": "New York", "pm25": 15.39}, {"ym": "2019-01", "city": "Paris", "pm25": 14.81}, {"ym": "2019-01", "city": "Stockholm", "pm25": 9.77}, {"ym": "2019-01", "city": "Sydney", "pm25": 7.57}, {"ym": "2019-01", "city": "S\u00e3o Paulo", "pm25": 17.29}, {"ym": "2019-01", "city": "Tokyo", "pm25": 18.79}, {"ym": "2019-02", "city": "Beijing", "pm25": 94.99}, {"ym": "2019-02", "city": "Cairo", "pm25": 105.56}, {"ym": "2019-02", "city": "Delhi", "pm25": 142.99}, {"ym": "2019-02", "city": "Dhaka", "pm25": 125.38}, {"ym": "2019-02", "city": "Lagos", "pm25": 86.26}, {"ym": "2019-02", "city": "London", "pm25": 20.67}, {"ym": "2019-02", "city": "Los Angeles", "pm25": 31.6}, {"ym": "2019-02", "city": "Mexico City", "pm25": 48.73}, {"ym": "2019-02", "city": "Mumbai", "pm25": 70.5}, {"ym": "2019-02", "city": "New York", "pm25": 17.11}, {"ym": "2019-02", "city": "Paris", "pm25": 17.52}, {"ym": "2019-02", "city": "Stockholm", "pm25": 10.61}, {"ym": "2019-02", "city": "Sydney", "pm25": 5.34}, {"ym": "2019-02", "city": "S\u00e3o Paulo", "pm25": 10.19}, {"ym": "2019-02", "city": "Tokyo", "pm25": 21.74}, {"ym": "2019-03", "city": "Beijing", "pm25": 100.45}, {"ym": "2019-03", "city": "Cairo", "pm25": 111.36}, {"ym": "2019-03", "city": "Delhi", "pm25": 154.0}, {"ym": "2019-03", "city": "Dhaka", "pm25": 136.6}, {"ym": "2019-03", "city": "Lagos", "pm25": 93.04}, {"ym": "2019-03", "city": "London", "pm25": 20.8}, {"ym": "2019-03", "city": "Los Angeles", "pm25": 33.43}, {"ym": "2019-03", "city": "Mexico City", "pm25": 52.33}, {"ym": "2019-03", "city": "Mumbai", "pm25": 75.83}, {"ym": "2019-03", "city": "New York", "pm25": 18.63}, {"ym": "2019-03", "city": "Paris", "pm25": 18.8}, {"ym": "2019-03", "city": "Stockholm", "pm25": 11.03}, {"ym": "2019-03", "city": "Sydney", "pm25": 5.91}, {"ym": "2019-03", "city": "S\u00e3o Paulo", "pm25": 6.88}, {"ym": "2019-03", "city": "Tokyo", "pm25": 23.44}, {"ym": "2019-04", "city": "Beijing", "pm25": 100.42}, {"ym": "2019-04", "city": "Cairo", "pm25": 105.65}, {"ym": "2019-04", "city": "Delhi", "pm25": 146.93}, {"ym": "2019-04", "city": "Dhaka", "pm25": 131.32}, {"ym": "2019-04", "city": "Lagos", "pm25": 85.46}, {"ym": "2019-04", "city": "London", "pm25": 20.64}, {"ym": "2019-04", "city": "Los Angeles", "pm25": 33.11}, {"ym": "2019-04", "city": "Mexico City", "pm25": 51.18}, {"ym": "2019-04", "city": "Mumbai", "pm25": 76.44}, {"ym": "2019-04", "city": "New York", "pm25": 18.01}, {"ym": "2019-04", "city": "Paris", "pm25": 17.41}, {"ym": "2019-04", "city": "Stockholm", "pm25": 11.38}, {"ym": "2019-04", "city": "Sydney", "pm25": 5.11}, {"ym": "2019-04", "city": "S\u00e3o Paulo", "pm25": 6.65}, {"ym": "2019-04", "city": "Tokyo", "pm25": 23.29}, {"ym": "2019-05", "city": "Beijing", "pm25": 85.53}, {"ym": "2019-05", "city": "Cairo", "pm25": 91.78}, {"ym": "2019-05", "city": "Delhi", "pm25": 131.37}, {"ym": "2019-05", "city": "Dhaka", "pm25": 113.97}, {"ym": "2019-05", "city": "Lagos", "pm25": 79.35}, {"ym": "2019-05", "city": "London", "pm25": 18.66}, {"ym": "2019-05", "city": "Los Angeles", "pm25": 28.61}, {"ym": "2019-05", "city": "Mexico City", "pm25": 44.07}, {"ym": "2019-05", "city": "Mumbai", "pm25": 65.06}, {"ym": "2019-05", "city": "New York", "pm25": 16.17}, {"ym": "2019-05", "city": "Paris", "pm25": 16.04}, {"ym": "2019-05", "city": "Stockholm", "pm25": 9.84}, {"ym": "2019-05", "city": "Sydney", "pm25": 6.69}, {"ym": "2019-05", "city": "S\u00e3o Paulo", "pm25": 14.1}, {"ym": "2019-05", "city": "Tokyo", "pm25": 20.24}, {"ym": "2019-06", "city": "Beijing", "pm25": 61.96}, {"ym": "2019-06", "city": "Cairo", "pm25": 70.0}, {"ym": "2019-06", "city": "Delhi", "pm25": 99.83}, {"ym": "2019-06", "city": "Dhaka", "pm25": 89.87}, {"ym": "2019-06", "city": "Lagos", "pm25": 63.78}, {"ym": "2019-06", "city": "London", "pm25": 14.02}, {"ym": "2019-06", "city": "Los Angeles", "pm25": 22.0}, {"ym": "2019-06", "city": "Mexico City", "pm25": 32.93}, {"ym": "2019-06", "city": "Mumbai", "pm25": 50.44}, {"ym": "2019-06", "city": "New York", "pm25": 12.03}, {"ym": "2019-06", "city": "Paris", "pm25": 12.83}, {"ym": "2019-06", "city": "Stockholm", "pm25": 7.82}, {"ym": "2019-06", "city": "Sydney", "pm25": 8.6}, {"ym": "2019-06", "city": "S\u00e3o Paulo", "pm25": 21.45}, {"ym": "2019-06", "city": "Tokyo", "pm25": 16.17}, {"ym": "2019-07", "city": "Beijing", "pm25": 39.95}, {"ym": "2019-07", "city": "Cairo", "pm25": 62.33}, {"ym": "2019-07", "city": "Delhi", "pm25": 64.64}, {"ym": "2019-07", "city": "Dhaka", "pm25": 64.74}, {"ym": "2019-07", "city": "Lagos", "pm25": 44.34}, {"ym": "2019-07", "city": "London", "pm25": 10.28}, {"ym": "2019-07", "city": "Los Angeles", "pm25": 14.2}, {"ym": "2019-07", "city": "Mexico City", "pm25": 23.32}, {"ym": "2019-07", "city": "Mumbai", "pm25": 35.3}, {"ym": "2019-07", "city": "New York", "pm25": 8.7}, {"ym": "2019-07", "city": "Paris", "pm25": 10.78}, {"ym": "2019-07", "city": "Stockholm", "pm25": 5.95}, {"ym": "2019-07", "city": "Sydney", "pm25": 11.29}, {"ym": "2019-07", "city": "S\u00e3o Paulo", "pm25": 29.46}, {"ym": "2019-07", "city": "Tokyo", "pm25": 12.63}, {"ym": "2019-08", "city": "Beijing", "pm25": 25.06}, {"ym": "2019-08", "city": "Cairo", "pm25": 40.9}, {"ym": "2019-08", "city": "Delhi", "pm25": 44.77}, {"ym": "2019-08", "city": "Dhaka", "pm25": 37.69}, {"ym": "2019-08", "city": "Lagos", "pm25": 27.09}, {"ym": "2019-08", "city": "London", "pm25": 6.98}, {"ym": "2019-08", "city": "Los Angeles", "pm25": 9.37}, {"ym": "2019-08", "city": "Mexico City", "pm25": 14.32}, {"ym": "2019-08", "city": "Mumbai", "pm25": 22.03}, {"ym": "2019-08", "city": "New York", "pm25": 5.94}, {"ym": "2019-08", "city": "Paris", "pm25": 8.29}, {"ym": "2019-08", "city": "Stockholm", "pm25": 4.86}, {"ym": "2019-08", "city": "Sydney", "pm25": 12.83}, {"ym": "2019-08", "city": "S\u00e3o Paulo", "pm25": 38.86}, {"ym": "2019-08", "city": "Tokyo", "pm25": 8.15}, {"ym": "2019-09", "city": "Beijing", "pm25": 13.19}, {"ym": "2019-09", "city": "Cairo", "pm25": 28.62}, {"ym": "2019-09", "city": "Delhi", "pm25": 37.47}, {"ym": "2019-09", "city": "Dhaka", "pm25": 29.7}, {"ym": "2019-09", "city": "Lagos", "pm25": 32.49}, {"ym": "2019-09", "city": "London", "pm25": 6.85}, {"ym": "2019-09", "city": "Los Angeles", "pm25": 5.99}, {"ym": "2019-09", "city": "Mexico City", "pm25": 11.45}, {"ym": "2019-09", "city": "Mumbai", "pm25": 15.62}, {"ym": "2019-09", "city": "New York", "pm25": 5.42}, {"ym": "2019-09", "city": "Paris", "pm25": 7.13}, {"ym": "2019-09", "city": "Stockholm", "pm25": 4.07}, {"ym": "2019-09", "city": "Sydney", "pm25": 14.61}, {"ym": "2019-09", "city": "S\u00e3o Paulo", "pm25": 41.71}, {"ym": "2019-09", "city": "Tokyo", "pm25": 5.12}, {"ym": "2019-10", "city": "Beijing", "pm25": 23.13}, {"ym": "2019-10", "city": "Cairo", "pm25": 43.29}, {"ym": "2019-10", "city": "Delhi", "pm25": 46.9}, {"ym": "2019-10", "city": "Dhaka", "pm25": 30.07}, {"ym": "2019-10", "city": "Lagos", "pm25": 27.16}, {"ym": "2019-10", "city": "London", "pm25": 6.42}, {"ym": "2019-10", "city": "Los Angeles", "pm25": 7.77}, {"ym": "2019-10", "city": "Mexico City", "pm25": 13.54}, {"ym": "2019-10", "city": "Mumbai", "pm25": 19.52}, {"ym": "2019-10", "city": "New York", "pm25": 5.77}, {"ym": "2019-10", "city": "Paris", "pm25": 8.47}, {"ym": "2019-10", "city": "Stockholm", "pm25": 4.07}, {"ym": "2019-10", "city": "Sydney", "pm25": 14.08}, {"ym": "2019-10", "city": "S\u00e3o Paulo", "pm25": 42.5}, {"ym": "2019-10", "city": "Tokyo", "pm25": 6.66}, {"ym": "2019-11", "city": "Beijing", "pm25": 35.0}, {"ym": "2019-11", "city": "Cairo", "pm25": 47.66}, {"ym": "2019-11", "city": "Delhi", "pm25": 64.12}, {"ym": "2019-11", "city": "Dhaka", "pm25": 49.34}, {"ym": "2019-11", "city": "Lagos", "pm25": 36.32}, {"ym": "2019-11", "city": "London", "pm25": 8.72}, {"ym": "2019-11", "city": "Los Angeles", "pm25": 11.62}, {"ym": "2019-11", "city": "Mexico City", "pm25": 18.6}, {"ym": "2019-11", "city": "Mumbai", "pm25": 29.18}, {"ym": "2019-11", "city": "New York", "pm25": 7.31}, {"ym": "2019-11", "city": "Paris", "pm25": 9.13}, {"ym": "2019-11", "city": "Stockholm", "pm25": 5.21}, {"ym": "2019-11", "city": "Sydney", "pm25": 13.0}, {"ym": "2019-11", "city": "S\u00e3o Paulo", "pm25": 35.94}, {"ym": "2019-11", "city": "Tokyo", "pm25": 9.65}, {"ym": "2019-12", "city": "Beijing", "pm25": 53.62}, {"ym": "2019-12", "city": "Cairo", "pm25": 65.74}, {"ym": "2019-12", "city": "Delhi", "pm25": 84.44}, {"ym": "2019-12", "city": "Dhaka", "pm25": 80.91}, {"ym": "2019-12", "city": "Lagos", "pm25": 53.8}, {"ym": "2019-12", "city": "London", "pm25": 12.62}, {"ym": "2019-12", "city": "Los Angeles", "pm25": 19.06}, {"ym": "2019-12", "city": "Mexico City", "pm25": 29.08}, {"ym": "2019-12", "city": "Mumbai", "pm25": 41.86}, {"ym": "2019-12", "city": "New York", "pm25": 11.61}, {"ym": "2019-12", "city": "Paris", "pm25": 11.52}, {"ym": "2019-12", "city": "Stockholm", "pm25": 7.06}, {"ym": "2019-12", "city": "Sydney", "pm25": 10.35}, {"ym": "2019-12", "city": "S\u00e3o Paulo", "pm25": 26.02}, {"ym": "2019-12", "city": "Tokyo", "pm25": 14.21}, {"ym": "2020-01", "city": "Beijing", "pm25": 76.41}, {"ym": "2020-01", "city": "Cairo", "pm25": 89.83}, {"ym": "2020-01", "city": "Delhi", "pm25": 121.41}, {"ym": "2020-01", "city": "Dhaka", "pm25": 106.38}, {"ym": "2020-01", "city": "Lagos", "pm25": 73.03}, {"ym": "2020-01", "city": "London", "pm25": 17.65}, {"ym": "2020-01", "city": "Los Angeles", "pm25": 25.71}, {"ym": "2020-01", "city": "Mexico City", "pm25": 41.78}, {"ym": "2020-01", "city": "Mumbai", "pm25": 61.22}, {"ym": "2020-01", "city": "New York", "pm25": 14.58}, {"ym": "2020-01", "city": "Paris", "pm25": 15.03}, {"ym": "2020-01", "city": "Stockholm", "pm25": 9.38}, {"ym": "2020-01", "city": "Sydney", "pm25": 8.15}, {"ym": "2020-01", "city": "S\u00e3o Paulo", "pm25": 16.17}, {"ym": "2020-01", "city": "Tokyo", "pm25": 17.72}, {"ym": "2020-02", "city": "Beijing", "pm25": 96.34}, {"ym": "2020-02", "city": "Cairo", "pm25": 106.61}, {"ym": "2020-02", "city": "Delhi", "pm25": 141.79}, {"ym": "2020-02", "city": "Dhaka", "pm25": 125.5}, {"ym": "2020-02", "city": "Lagos", "pm25": 85.26}, {"ym": "2020-02", "city": "London", "pm25": 20.17}, {"ym": "2020-02", "city": "Los Angeles", "pm25": 30.99}, {"ym": "2020-02", "city": "Mexico City", "pm25": 50.24}, {"ym": "2020-02", "city": "Mumbai", "pm25": 69.3}, {"ym": "2020-02", "city": "New York", "pm25": 18.32}, {"ym": "2020-02", "city": "Paris", "pm25": 17.51}, {"ym": "2020-02", "city": "Stockholm", "pm25": 10.62}, {"ym": "2020-02", "city": "Sydney", "pm25": 5.11}, {"ym": "2020-02", "city": "S\u00e3o Paulo", "pm25": 9.71}, {"ym": "2020-02", "city": "Tokyo", "pm25": 22.25}, {"ym": "2020-03", "city": "Beijing", "pm25": 100.29}, {"ym": "2020-03", "city": "Cairo", "pm25": 108.85}, {"ym": "2020-03", "city": "Delhi", "pm25": 148.57}, {"ym": "2020-03", "city": "Dhaka", "pm25": 140.4}, {"ym": "2020-03", "city": "Lagos", "pm25": 92.72}, {"ym": "2020-03", "city": "London", "pm25": 21.57}, {"ym": "2020-03", "city": "Los Angeles", "pm25": 34.01}, {"ym": "2020-03", "city": "Mexico City", "pm25": 55.59}, {"ym": "2020-03", "city": "Mumbai", "pm25": 78.21}, {"ym": "2020-03", "city": "New York", "pm25": 18.67}, {"ym": "2020-03", "city": "Paris", "pm25": 18.26}, {"ym": "2020-03", "city": "Stockholm", "pm25": 11.62}, {"ym": "2020-03", "city": "Sydney", "pm25": 5.08}, {"ym": "2020-03", "city": "S\u00e3o Paulo", "pm25": 7.73}, {"ym": "2020-03", "city": "Tokyo", "pm25": 23.33}, {"ym": "2020-04", "city": "Beijing", "pm25": 95.2}, {"ym": "2020-04", "city": "Cairo", "pm25": 108.05}, {"ym": "2020-04", "city": "Delhi", "pm25": 147.63}, {"ym": "2020-04", "city": "Dhaka", "pm25": 132.11}, {"ym": "2020-04", "city": "Lagos", "pm25": 90.21}, {"ym": "2020-04", "city": "London", "pm25": 20.89}, {"ym": "2020-04", "city": "Los Angeles", "pm25": 32.47}, {"ym": "2020-04", "city": "Mexico City", "pm25": 54.42}, {"ym": "2020-04", "city": "Mumbai", "pm25": 70.99}, {"ym": "2020-04", "city": "New York", "pm25": 17.68}, {"ym": "2020-04", "city": "Paris", "pm25": 17.88}, {"ym": "2020-04", "city": "Stockholm", "pm25": 11.21}, {"ym": "2020-04", "city": "Sydney", "pm25": 5.41}, {"ym": "2020-04", "city": "S\u00e3o Paulo", "pm25": 7.55}, {"ym": "2020-04", "city": "Tokyo", "pm25": 21.99}, {"ym": "2020-05", "city": "Beijing", "pm25": 82.25}, {"ym": "2020-05", "city": "Cairo", "pm25": 90.27}, {"ym": "2020-05", "city": "Delhi", "pm25": 132.09}, {"ym": "2020-05", "city": "Dhaka", "pm25": 111.35}, {"ym": "2020-05", "city": "Lagos", "pm25": 74.53}, {"ym": "2020-05", "city": "London", "pm25": 19.0}, {"ym": "2020-05", "city": "Los Angeles", "pm25": 27.09}, {"ym": "2020-05", "city": "Mexico City", "pm25": 44.3}, {"ym": "2020-05", "city": "Mumbai", "pm25": 67.44}, {"ym": "2020-05", "city": "New York", "pm25": 15.35}, {"ym": "2020-05", "city": "Paris", "pm25": 14.92}, {"ym": "2020-05", "city": "Stockholm", "pm25": 10.19}, {"ym": "2020-05", "city": "Sydney", "pm25": 6.79}, {"ym": "2020-05", "city": "S\u00e3o Paulo", "pm25": 15.08}, {"ym": "2020-05", "city": "Tokyo", "pm25": 19.76}, {"ym": "2020-06", "city": "Beijing", "pm25": 56.97}, {"ym": "2020-06", "city": "Cairo", "pm25": 75.84}, {"ym": "2020-06", "city": "Delhi", "pm25": 109.01}, {"ym": "2020-06", "city": "Dhaka", "pm25": 87.48}, {"ym": "2020-06", "city": "Lagos", "pm25": 60.3}, {"ym": "2020-06", "city": "London", "pm25": 14.14}, {"ym": "2020-06", "city": "Los Angeles", "pm25": 22.61}, {"ym": "2020-06", "city": "Mexico City", "pm25": 32.58}, {"ym": "2020-06", "city": "Mumbai", "pm25": 47.54}, {"ym": "2020-06", "city": "New York", "pm25": 12.15}, {"ym": "2020-06", "city": "Paris", "pm25": 14.13}, {"ym": "2020-06", "city": "Stockholm", "pm25": 8.52}, {"ym": "2020-06", "city": "Sydney", "pm25": 8.73}, {"ym": "2020-06", "city": "S\u00e3o Paulo", "pm25": 21.48}, {"ym": "2020-06", "city": "Tokyo", "pm25": 15.17}, {"ym": "2020-07", "city": "Beijing", "pm25": 43.25}, {"ym": "2020-07", "city": "Cairo", "pm25": 48.5}, {"ym": "2020-07", "city": "Delhi", "pm25": 69.92}, {"ym": "2020-07", "city": "Dhaka", "pm25": 55.95}, {"ym": "2020-07", "city": "Lagos", "pm25": 42.24}, {"ym": "2020-07", "city": "London", "pm25": 10.1}, {"ym": "2020-07", "city": "Los Angeles", "pm25": 13.86}, {"ym": "2020-07", "city": "Mexico City", "pm25": 23.21}, {"ym": "2020-07", "city": "Mumbai", "pm25": 34.07}, {"ym": "2020-07", "city": "New York", "pm25": 9.19}, {"ym": "2020-07", "city": "Paris", "pm25": 10.94}, {"ym": "2020-07", "city": "Stockholm", "pm25": 5.77}, {"ym": "2020-07", "city": "Sydney", "pm25": 11.66}, {"ym": "2020-07", "city": "S\u00e3o Paulo", "pm25": 31.09}, {"ym": "2020-07", "city": "Tokyo", "pm25": 10.15}, {"ym": "2020-08", "city": "Beijing", "pm25": 15.45}, {"ym": "2020-08", "city": "Cairo", "pm25": 36.93}, {"ym": "2020-08", "city": "Delhi", "pm25": 45.26}, {"ym": "2020-08", "city": "Dhaka", "pm25": 33.68}, {"ym": "2020-08", "city": "Lagos", "pm25": 26.36}, {"ym": "2020-08", "city": "London", "pm25": 7.25}, {"ym": "2020-08", "city": "Los Angeles", "pm25": 9.35}, {"ym": "2020-08", "city": "Mexico City", "pm25": 12.52}, {"ym": "2020-08", "city": "Mumbai", "pm25": 22.28}, {"ym": "2020-08", "city": "New York", "pm25": 5.89}, {"ym": "2020-08", "city": "Paris", "pm25": 8.95}, {"ym": "2020-08", "city": "Stockholm", "pm25": 4.21}, {"ym": "2020-08", "city": "Sydney", "pm25": 13.26}, {"ym": "2020-08", "city": "S\u00e3o Paulo", "pm25": 38.03}, {"ym": "2020-08", "city": "Tokyo", "pm25": 6.2}, {"ym": "2020-09", "city": "Beijing", "pm25": 14.06}, {"ym": "2020-09", "city": "Cairo", "pm25": 35.84}, {"ym": "2020-09", "city": "Delhi", "pm25": 32.72}, {"ym": "2020-09", "city": "Dhaka", "pm25": 27.14}, {"ym": "2020-09", "city": "Lagos", "pm25": 24.83}, {"ym": "2020-09", "city": "London", "pm25": 5.8}, {"ym": "2020-09", "city": "Los Angeles", "pm25": 6.02}, {"ym": "2020-09", "city": "Mexico City", "pm25": 11.81}, {"ym": "2020-09", "city": "Mumbai", "pm25": 18.29}, {"ym": "2020-09", "city": "New York", "pm25": 6.02}, {"ym": "2020-09", "city": "Paris", "pm25": 6.25}, {"ym": "2020-09", "city": "Stockholm", "pm25": 4.04}, {"ym": "2020-09", "city": "Sydney", "pm25": 14.97}, {"ym": "2020-09", "city": "S\u00e3o Paulo", "pm25": 40.82}, {"ym": "2020-09", "city": "Tokyo", "pm25": 5.98}, {"ym": "2020-10", "city": "Beijing", "pm25": 15.11}, {"ym": "2020-10", "city": "Cairo", "pm25": 35.82}, {"ym": "2020-10", "city": "Delhi", "pm25": 34.74}, {"ym": "2020-10", "city": "Dhaka", "pm25": 33.33}, {"ym": "2020-10", "city": "Lagos", "pm25": 26.25}, {"ym": "2020-10", "city": "London", "pm25": 6.68}, {"ym": "2020-10", "city": "Los Angeles", "pm25": 7.45}, {"ym": "2020-10", "city": "Mexico City", "pm25": 11.35}, {"ym": "2020-10", "city": "Mumbai", "pm25": 21.07}, {"ym": "2020-10", "city": "New York", "pm25": 5.46}, {"ym": "2020-10", "city": "Paris", "pm25": 7.26}, {"ym": "2020-10", "city": "Stockholm", "pm25": 4.63}, {"ym": "2020-10", "city": "Sydney", "pm25": 14.12}, {"ym": "2020-10", "city": "S\u00e3o Paulo", "pm25": 39.62}, {"ym": "2020-10", "city": "Tokyo", "pm25": 7.48}, {"ym": "2020-11", "city": "Beijing", "pm25": 30.74}, {"ym": "2020-11", "city": "Cairo", "pm25": 48.27}, {"ym": "2020-11", "city": "Delhi", "pm25": 62.93}, {"ym": "2020-11", "city": "Dhaka", "pm25": 49.08}, {"ym": "2020-11", "city": "Lagos", "pm25": 39.48}, {"ym": "2020-11", "city": "London", "pm25": 8.93}, {"ym": "2020-11", "city": "Los Angeles", "pm25": 11.79}, {"ym": "2020-11", "city": "Mexico City", "pm25": 20.88}, {"ym": "2020-11", "city": "Mumbai", "pm25": 29.39}, {"ym": "2020-11", "city": "New York", "pm25": 7.5}, {"ym": "2020-11", "city": "Paris", "pm25": 9.58}, {"ym": "2020-11", "city": "Stockholm", "pm25": 5.23}, {"ym": "2020-11", "city": "Sydney", "pm25": 12.26}, {"ym": "2020-11", "city": "S\u00e3o Paulo", "pm25": 33.66}, {"ym": "2020-11", "city": "Tokyo", "pm25": 10.63}, {"ym": "2020-12", "city": "Beijing", "pm25": 57.45}, {"ym": "2020-12", "city": "Cairo", "pm25": 69.83}, {"ym": "2020-12", "city": "Delhi", "pm25": 94.14}, {"ym": "2020-12", "city": "Dhaka", "pm25": 75.75}, {"ym": "2020-12", "city": "Lagos", "pm25": 53.25}, {"ym": "2020-12", "city": "London", "pm25": 12.75}, {"ym": "2020-12", "city": "Los Angeles", "pm25": 18.65}, {"ym": "2020-12", "city": "Mexico City", "pm25": 29.76}, {"ym": "2020-12", "city": "Mumbai", "pm25": 44.88}, {"ym": "2020-12", "city": "New York", "pm25": 11.56}, {"ym": "2020-12", "city": "Paris", "pm25": 11.75}, {"ym": "2020-12", "city": "Stockholm", "pm25": 7.39}, {"ym": "2020-12", "city": "Sydney", "pm25": 10.78}, {"ym": "2020-12", "city": "S\u00e3o Paulo", "pm25": 26.23}, {"ym": "2020-12", "city": "Tokyo", "pm25": 14.72}, {"ym": "2021-01", "city": "Beijing", "pm25": 76.84}, {"ym": "2021-01", "city": "Cairo", "pm25": 89.62}, {"ym": "2021-01", "city": "Delhi", "pm25": 117.2}, {"ym": "2021-01", "city": "Dhaka", "pm25": 104.05}, {"ym": "2021-01", "city": "Lagos", "pm25": 69.96}, {"ym": "2021-01", "city": "London", "pm25": 18.05}, {"ym": "2021-01", "city": "Los Angeles", "pm25": 25.39}, {"ym": "2021-01", "city": "Mexico City", "pm25": 41.85}, {"ym": "2021-01", "city": "Mumbai", "pm25": 60.13}, {"ym": "2021-01", "city": "New York", "pm25": 14.45}, {"ym": "2021-01", "city": "Paris", "pm25": 14.86}, {"ym": "2021-01", "city": "Stockholm", "pm25": 9.16}, {"ym": "2021-01", "city": "Sydney", "pm25": 7.42}, {"ym": "2021-01", "city": "S\u00e3o Paulo", "pm25": 15.96}, {"ym": "2021-01", "city": "Tokyo", "pm25": 18.54}, {"ym": "2021-02", "city": "Beijing", "pm25": 92.5}, {"ym": "2021-02", "city": "Cairo", "pm25": 100.67}, {"ym": "2021-02", "city": "Delhi", "pm25": 137.56}, {"ym": "2021-02", "city": "Dhaka", "pm25": 132.73}, {"ym": "2021-02", "city": "Lagos", "pm25": 85.66}, {"ym": "2021-02", "city": "London", "pm25": 19.59}, {"ym": "2021-02", "city": "Los Angeles", "pm25": 30.67}, {"ym": "2021-02", "city": "Mexico City", "pm25": 50.45}, {"ym": "2021-02", "city": "Mumbai", "pm25": 71.16}, {"ym": "2021-02", "city": "New York", "pm25": 17.36}, {"ym": "2021-02", "city": "Paris", "pm25": 17.28}, {"ym": "2021-02", "city": "Stockholm", "pm25": 10.62}, {"ym": "2021-02", "city": "Sydney", "pm25": 6.1}, {"ym": "2021-02", "city": "S\u00e3o Paulo", "pm25": 9.77}, {"ym": "2021-02", "city": "Tokyo", "pm25": 21.23}, {"ym": "2021-03", "city": "Beijing", "pm25": 101.89}, {"ym": "2021-03", "city": "Cairo", "pm25": 106.93}, {"ym": "2021-03", "city": "Delhi", "pm25": 151.17}, {"ym": "2021-03", "city": "Dhaka", "pm25": 132.09}, {"ym": "2021-03", "city": "Lagos", "pm25": 92.32}, {"ym": "2021-03", "city": "London", "pm25": 21.4}, {"ym": "2021-03", "city": "Los Angeles", "pm25": 32.77}, {"ym": "2021-03", "city": "Mexico City", "pm25": 53.97}, {"ym": "2021-03", "city": "Mumbai", "pm25": 80.0}, {"ym": "2021-03", "city": "New York", "pm25": 18.39}, {"ym": "2021-03", "city": "Paris", "pm25": 18.83}, {"ym": "2021-03", "city": "Stockholm", "pm25": 11.71}, {"ym": "2021-03", "city": "Sydney", "pm25": 4.73}, {"ym": "2021-03", "city": "S\u00e3o Paulo", "pm25": 5.59}, {"ym": "2021-03", "city": "Tokyo", "pm25": 23.52}, {"ym": "2021-04", "city": "Beijing", "pm25": 97.86}, {"ym": "2021-04", "city": "Cairo", "pm25": 106.35}, {"ym": "2021-04", "city": "Delhi", "pm25": 149.01}, {"ym": "2021-04", "city": "Dhaka", "pm25": 135.71}, {"ym": "2021-04", "city": "Lagos", "pm25": 87.92}, {"ym": "2021-04", "city": "London", "pm25": 20.96}, {"ym": "2021-04", "city": "Los Angeles", "pm25": 31.26}, {"ym": "2021-04", "city": "Mexico City", "pm25": 49.65}, {"ym": "2021-04", "city": "Mumbai", "pm25": 71.64}, {"ym": "2021-04", "city": "New York", "pm25": 18.71}, {"ym": "2021-04", "city": "Paris", "pm25": 18.13}, {"ym": "2021-04", "city": "Stockholm", "pm25": 11.23}, {"ym": "2021-04", "city": "Sydney", "pm25": 5.3}, {"ym": "2021-04", "city": "S\u00e3o Paulo", "pm25": 7.26}, {"ym": "2021-04", "city": "Tokyo", "pm25": 22.25}, {"ym": "2021-05", "city": "Beijing", "pm25": 83.12}, {"ym": "2021-05", "city": "Cairo", "pm25": 93.26}, {"ym": "2021-05", "city": "Delhi", "pm25": 124.28}, {"ym": "2021-05", "city": "Dhaka", "pm25": 113.24}, {"ym": "2021-05", "city": "Lagos", "pm25": 79.74}, {"ym": "2021-05", "city": "London", "pm25": 18.25}, {"ym": "2021-05", "city": "Los Angeles", "pm25": 27.58}, {"ym": "2021-05", "city": "Mexico City", "pm25": 45.39}, {"ym": "2021-05", "city": "Mumbai", "pm25": 65.38}, {"ym": "2021-05", "city": "New York", "pm25": 14.92}, {"ym": "2021-05", "city": "Paris", "pm25": 15.95}, {"ym": "2021-05", "city": "Stockholm", "pm25": 9.38}, {"ym": "2021-05", "city": "Sydney", "pm25": 6.38}, {"ym": "2021-05", "city": "S\u00e3o Paulo", "pm25": 13.08}, {"ym": "2021-05", "city": "Tokyo", "pm25": 20.17}, {"ym": "2021-06", "city": "Beijing", "pm25": 61.81}, {"ym": "2021-06", "city": "Cairo", "pm25": 71.28}, {"ym": "2021-06", "city": "Delhi", "pm25": 99.29}, {"ym": "2021-06", "city": "Dhaka", "pm25": 89.17}, {"ym": "2021-06", "city": "Lagos", "pm25": 60.89}, {"ym": "2021-06", "city": "London", "pm25": 14.4}, {"ym": "2021-06", "city": "Los Angeles", "pm25": 20.57}, {"ym": "2021-06", "city": "Mexico City", "pm25": 33.7}, {"ym": "2021-06", "city": "Mumbai", "pm25": 49.38}, {"ym": "2021-06", "city": "New York", "pm25": 12.27}, {"ym": "2021-06", "city": "Paris", "pm25": 13.44}, {"ym": "2021-06", "city": "Stockholm", "pm25": 7.9}, {"ym": "2021-06", "city": "Sydney", "pm25": 8.85}, {"ym": "2021-06", "city": "S\u00e3o Paulo", "pm25": 22.72}, {"ym": "2021-06", "city": "Tokyo", "pm25": 15.29}, {"ym": "2021-07", "city": "Beijing", "pm25": 38.99}, {"ym": "2021-07", "city": "Cairo", "pm25": 52.38}, {"ym": "2021-07", "city": "Delhi", "pm25": 59.57}, {"ym": "2021-07", "city": "Dhaka", "pm25": 56.38}, {"ym": "2021-07", "city": "Lagos", "pm25": 45.13}, {"ym": "2021-07", "city": "London", "pm25": 9.86}, {"ym": "2021-07", "city": "Los Angeles", "pm25": 12.92}, {"ym": "2021-07", "city": "Mexico City", "pm25": 24.37}, {"ym": "2021-07", "city": "Mumbai", "pm25": 32.12}, {"ym": "2021-07", "city": "New York", "pm25": 9.72}, {"ym": "2021-07", "city": "Paris", "pm25": 9.82}, {"ym": "2021-07", "city": "Stockholm", "pm25": 5.84}, {"ym": "2021-07", "city": "Sydney", "pm25": 11.22}, {"ym": "2021-07", "city": "S\u00e3o Paulo", "pm25": 31.04}, {"ym": "2021-07", "city": "Tokyo", "pm25": 10.55}, {"ym": "2021-08", "city": "Beijing", "pm25": 21.1}, {"ym": "2021-08", "city": "Cairo", "pm25": 40.55}, {"ym": "2021-08", "city": "Delhi", "pm25": 51.43}, {"ym": "2021-08", "city": "Dhaka", "pm25": 40.08}, {"ym": "2021-08", "city": "Lagos", "pm25": 28.78}, {"ym": "2021-08", "city": "London", "pm25": 6.98}, {"ym": "2021-08", "city": "Los Angeles", "pm25": 8.6}, {"ym": "2021-08", "city": "Mexico City", "pm25": 14.89}, {"ym": "2021-08", "city": "Mumbai", "pm25": 24.18}, {"ym": "2021-08", "city": "New York", "pm25": 5.86}, {"ym": "2021-08", "city": "Paris", "pm25": 7.71}, {"ym": "2021-08", "city": "Stockholm", "pm25": 4.39}, {"ym": "2021-08", "city": "Sydney", "pm25": 14.03}, {"ym": "2021-08", "city": "S\u00e3o Paulo", "pm25": 38.43}, {"ym": "2021-08", "city": "Tokyo", "pm25": 6.78}, {"ym": "2021-09", "city": "Beijing", "pm25": 14.61}, {"ym": "2021-09", "city": "Cairo", "pm25": 29.66}, {"ym": "2021-09", "city": "Delhi", "pm25": 35.41}, {"ym": "2021-09", "city": "Dhaka", "pm25": 30.99}, {"ym": "2021-09", "city": "Lagos", "pm25": 23.63}, {"ym": "2021-09", "city": "London", "pm25": 6.17}, {"ym": "2021-09", "city": "Los Angeles", "pm25": 6.64}, {"ym": "2021-09", "city": "Mexico City", "pm25": 13.57}, {"ym": "2021-09", "city": "Mumbai", "pm25": 16.67}, {"ym": "2021-09", "city": "New York", "pm25": 4.55}, {"ym": "2021-09", "city": "Paris", "pm25": 6.23}, {"ym": "2021-09", "city": "Stockholm", "pm25": 4.14}, {"ym": "2021-09", "city": "Sydney", "pm25": 14.85}, {"ym": "2021-09", "city": "S\u00e3o Paulo", "pm25": 41.8}, {"ym": "2021-09", "city": "Tokyo", "pm25": 5.35}, {"ym": "2021-10", "city": "Beijing", "pm25": 17.16}, {"ym": "2021-10", "city": "Cairo", "pm25": 31.72}, {"ym": "2021-10", "city": "Delhi", "pm25": 37.95}, {"ym": "2021-10", "city": "Dhaka", "pm25": 34.27}, {"ym": "2021-10", "city": "Lagos", "pm25": 29.85}, {"ym": "2021-10", "city": "London", "pm25": 5.58}, {"ym": "2021-10", "city": "Los Angeles", "pm25": 6.95}, {"ym": "2021-10", "city": "Mexico City", "pm25": 10.35}, {"ym": "2021-10", "city": "Mumbai", "pm25": 17.3}, {"ym": "2021-10", "city": "New York", "pm25": 5.22}, {"ym": "2021-10", "city": "Paris", "pm25": 6.55}, {"ym": "2021-10", "city": "Stockholm", "pm25": 3.88}, {"ym": "2021-10", "city": "Sydney", "pm25": 13.8}, {"ym": "2021-10", "city": "S\u00e3o Paulo", "pm25": 39.43}, {"ym": "2021-10", "city": "Tokyo", "pm25": 6.4}, {"ym": "2021-11", "city": "Beijing", "pm25": 27.55}, {"ym": "2021-11", "city": "Cairo", "pm25": 42.58}, {"ym": "2021-11", "city": "Delhi", "pm25": 55.24}, {"ym": "2021-11", "city": "Dhaka", "pm25": 52.55}, {"ym": "2021-11", "city": "Lagos", "pm25": 38.64}, {"ym": "2021-11", "city": "London", "pm25": 9.24}, {"ym": "2021-11", "city": "Los Angeles", "pm25": 12.28}, {"ym": "2021-11", "city": "Mexico City", "pm25": 21.34}, {"ym": "2021-11", "city": "Mumbai", "pm25": 34.1}, {"ym": "2021-11", "city": "New York", "pm25": 7.97}, {"ym": "2021-11", "city": "Paris", "pm25": 9.35}, {"ym": "2021-11", "city": "Stockholm", "pm25": 5.3}, {"ym": "2021-11", "city": "Sydney", "pm25": 13.04}, {"ym": "2021-11", "city": "S\u00e3o Paulo", "pm25": 35.08}, {"ym": "2021-11", "city": "Tokyo", "pm25": 9.64}, {"ym": "2021-12", "city": "Beijing", "pm25": 54.23}, {"ym": "2021-12", "city": "Cairo", "pm25": 66.17}, {"ym": "2021-12", "city": "Delhi", "pm25": 85.96}, {"ym": "2021-12", "city": "Dhaka", "pm25": 78.82}, {"ym": "2021-12", "city": "Lagos", "pm25": 52.8}, {"ym": "2021-12", "city": "London", "pm25": 12.83}, {"ym": "2021-12", "city": "Los Angeles", "pm25": 19.26}, {"ym": "2021-12", "city": "Mexico City", "pm25": 30.12}, {"ym": "2021-12", "city": "Mumbai", "pm25": 45.93}, {"ym": "2021-12", "city": "New York", "pm25": 10.75}, {"ym": "2021-12", "city": "Paris", "pm25": 12.67}, {"ym": "2021-12", "city": "Stockholm", "pm25": 7.13}, {"ym": "2021-12", "city": "Sydney", "pm25": 10.03}, {"ym": "2021-12", "city": "S\u00e3o Paulo", "pm25": 26.56}, {"ym": "2021-12", "city": "Tokyo", "pm25": 14.41}, {"ym": "2022-01", "city": "Beijing", "pm25": 77.33}, {"ym": "2022-01", "city": "Cairo", "pm25": 85.78}, {"ym": "2022-01", "city": "Delhi", "pm25": 114.38}, {"ym": "2022-01", "city": "Dhaka", "pm25": 116.65}, {"ym": "2022-01", "city": "Lagos", "pm25": 78.42}, {"ym": "2022-01", "city": "London", "pm25": 17.52}, {"ym": "2022-01", "city": "Los Angeles", "pm25": 25.08}, {"ym": "2022-01", "city": "Mexico City", "pm25": 40.48}, {"ym": "2022-01", "city": "Mumbai", "pm25": 55.51}, {"ym": "2022-01", "city": "New York", "pm25": 14.08}, {"ym": "2022-01", "city": "Paris", "pm25": 14.86}, {"ym": "2022-01", "city": "Stockholm", "pm25": 9.28}, {"ym": "2022-01", "city": "Sydney", "pm25": 7.11}, {"ym": "2022-01", "city": "S\u00e3o Paulo", "pm25": 16.92}, {"ym": "2022-01", "city": "Tokyo", "pm25": 17.54}, {"ym": "2022-02", "city": "Beijing", "pm25": 93.96}, {"ym": "2022-02", "city": "Cairo", "pm25": 102.32}, {"ym": "2022-02", "city": "Delhi", "pm25": 141.18}, {"ym": "2022-02", "city": "Dhaka", "pm25": 127.88}, {"ym": "2022-02", "city": "Lagos", "pm25": 82.86}, {"ym": "2022-02", "city": "London", "pm25": 20.49}, {"ym": "2022-02", "city": "Los Angeles", "pm25": 30.74}, {"ym": "2022-02", "city": "Mexico City", "pm25": 48.24}, {"ym": "2022-02", "city": "Mumbai", "pm25": 70.61}, {"ym": "2022-02", "city": "New York", "pm25": 17.15}, {"ym": "2022-02", "city": "Paris", "pm25": 16.8}, {"ym": "2022-02", "city": "Stockholm", "pm25": 10.83}, {"ym": "2022-02", "city": "Sydney", "pm25": 5.48}, {"ym": "2022-02", "city": "S\u00e3o Paulo", "pm25": 10.25}, {"ym": "2022-02", "city": "Tokyo", "pm25": 21.77}, {"ym": "2022-03", "city": "Beijing", "pm25": 101.31}, {"ym": "2022-03", "city": "Cairo", "pm25": 107.15}, {"ym": "2022-03", "city": "Delhi", "pm25": 157.33}, {"ym": "2022-03", "city": "Dhaka", "pm25": 131.81}, {"ym": "2022-03", "city": "Lagos", "pm25": 91.41}, {"ym": "2022-03", "city": "London", "pm25": 20.85}, {"ym": "2022-03", "city": "Los Angeles", "pm25": 33.54}, {"ym": "2022-03", "city": "Mexico City", "pm25": 54.26}, {"ym": "2022-03", "city": "Mumbai", "pm25": 76.32}, {"ym": "2022-03", "city": "New York", "pm25": 18.3}, {"ym": "2022-03", "city": "Paris", "pm25": 19.38}, {"ym": "2022-03", "city": "Stockholm", "pm25": 11.3}, {"ym": "2022-03", "city": "Sydney", "pm25": 4.52}, {"ym": "2022-03", "city": "S\u00e3o Paulo", "pm25": 6.18}, {"ym": "2022-03", "city": "Tokyo", "pm25": 24.76}, {"ym": "2022-04", "city": "Beijing", "pm25": 98.21}, {"ym": "2022-04", "city": "Cairo", "pm25": 106.66}, {"ym": "2022-04", "city": "Delhi", "pm25": 142.91}, {"ym": "2022-04", "city": "Dhaka", "pm25": 131.62}, {"ym": "2022-04", "city": "Lagos", "pm25": 86.1}, {"ym": "2022-04", "city": "London", "pm25": 20.76}, {"ym": "2022-04", "city": "Los Angeles", "pm25": 31.83}, {"ym": "2022-04", "city": "Mexico City", "pm25": 49.7}, {"ym": "2022-04", "city": "Mumbai", "pm25": 76.26}, {"ym": "2022-04", "city": "New York", "pm25": 17.33}, {"ym": "2022-04", "city": "Paris", "pm25": 17.56}, {"ym": "2022-04", "city": "Stockholm", "pm25": 10.86}, {"ym": "2022-04", "city": "Sydney", "pm25": 5.01}, {"ym": "2022-04", "city": "S\u00e3o Paulo", "pm25": 9.58}, {"ym": "2022-04", "city": "Tokyo", "pm25": 21.75}, {"ym": "2022-05", "city": "Beijing", "pm25": 83.79}, {"ym": "2022-05", "city": "Cairo", "pm25": 97.0}, {"ym": "2022-05", "city": "Delhi", "pm25": 123.13}, {"ym": "2022-05", "city": "Dhaka", "pm25": 111.16}, {"ym": "2022-05", "city": "Lagos", "pm25": 78.51}, {"ym": "2022-05", "city": "London", "pm25": 17.71}, {"ym": "2022-05", "city": "Los Angeles", "pm25": 27.54}, {"ym": "2022-05", "city": "Mexico City", "pm25": 46.29}, {"ym": "2022-05", "city": "Mumbai", "pm25": 66.47}, {"ym": "2022-05", "city": "New York", "pm25": 15.41}, {"ym": "2022-05", "city": "Paris", "pm25": 15.69}, {"ym": "2022-05", "city": "Stockholm", "pm25": 9.88}, {"ym": "2022-05", "city": "Sydney", "pm25": 6.24}, {"ym": "2022-05", "city": "S\u00e3o Paulo", "pm25": 13.38}, {"ym": "2022-05", "city": "Tokyo", "pm25": 19.73}, {"ym": "2022-06", "city": "Beijing", "pm25": 61.64}, {"ym": "2022-06", "city": "Cairo", "pm25": 72.81}, {"ym": "2022-06", "city": "Delhi", "pm25": 95.26}, {"ym": "2022-06", "city": "Dhaka", "pm25": 90.26}, {"ym": "2022-06", "city": "Lagos", "pm25": 64.9}, {"ym": "2022-06", "city": "London", "pm25": 14.13}, {"ym": "2022-06", "city": "Los Angeles", "pm25": 21.58}, {"ym": "2022-06", "city": "Mexico City", "pm25": 33.59}, {"ym": "2022-06", "city": "Mumbai", "pm25": 49.5}, {"ym": "2022-06", "city": "New York", "pm25": 12.23}, {"ym": "2022-06", "city": "Paris", "pm25": 13.15}, {"ym": "2022-06", "city": "Stockholm", "pm25": 8.24}, {"ym": "2022-06", "city": "Sydney", "pm25": 9.01}, {"ym": "2022-06", "city": "S\u00e3o Paulo", "pm25": 21.26}, {"ym": "2022-06", "city": "Tokyo", "pm25": 14.93}, {"ym": "2022-07", "city": "Beijing", "pm25": 38.13}, {"ym": "2022-07", "city": "Cairo", "pm25": 57.04}, {"ym": "2022-07", "city": "Delhi", "pm25": 68.65}, {"ym": "2022-07", "city": "Dhaka", "pm25": 65.39}, {"ym": "2022-07", "city": "Lagos", "pm25": 43.45}, {"ym": "2022-07", "city": "London", "pm25": 10.66}, {"ym": "2022-07", "city": "Los Angeles", "pm25": 13.14}, {"ym": "2022-07", "city": "Mexico City", "pm25": 22.16}, {"ym": "2022-07", "city": "Mumbai", "pm25": 37.02}, {"ym": "2022-07", "city": "New York", "pm25": 8.54}, {"ym": "2022-07", "city": "Paris", "pm25": 9.78}, {"ym": "2022-07", "city": "Stockholm", "pm25": 5.22}, {"ym": "2022-07", "city": "Sydney", "pm25": 11.14}, {"ym": "2022-07", "city": "S\u00e3o Paulo", "pm25": 29.66}, {"ym": "2022-07", "city": "Tokyo", "pm25": 12.5}, {"ym": "2022-08", "city": "Beijing", "pm25": 17.79}, {"ym": "2022-08", "city": "Cairo", "pm25": 39.51}, {"ym": "2022-08", "city": "Delhi", "pm25": 42.45}, {"ym": "2022-08", "city": "Dhaka", "pm25": 38.73}, {"ym": "2022-08", "city": "Lagos", "pm25": 25.95}, {"ym": "2022-08", "city": "London", "pm25": 6.81}, {"ym": "2022-08", "city": "Los Angeles", "pm25": 8.44}, {"ym": "2022-08", "city": "Mexico City", "pm25": 14.38}, {"ym": "2022-08", "city": "Mumbai", "pm25": 21.02}, {"ym": "2022-08", "city": "New York", "pm25": 5.85}, {"ym": "2022-08", "city": "Paris", "pm25": 8.37}, {"ym": "2022-08", "city": "Stockholm", "pm25": 4.34}, {"ym": "2022-08", "city": "Sydney", "pm25": 13.46}, {"ym": "2022-08", "city": "S\u00e3o Paulo", "pm25": 38.3}, {"ym": "2022-08", "city": "Tokyo", "pm25": 7.51}, {"ym": "2022-09", "city": "Beijing", "pm25": 11.71}, {"ym": "2022-09", "city": "Cairo", "pm25": 33.68}, {"ym": "2022-09", "city": "Delhi", "pm25": 35.09}, {"ym": "2022-09", "city": "Dhaka", "pm25": 28.52}, {"ym": "2022-09", "city": "Lagos", "pm25": 22.61}, {"ym": "2022-09", "city": "London", "pm25": 5.39}, {"ym": "2022-09", "city": "Los Angeles", "pm25": 6.05}, {"ym": "2022-09", "city": "Mexico City", "pm25": 11.59}, {"ym": "2022-09", "city": "Mumbai", "pm25": 19.92}, {"ym": "2022-09", "city": "New York", "pm25": 4.75}, {"ym": "2022-09", "city": "Paris", "pm25": 6.45}, {"ym": "2022-09", "city": "Stockholm", "pm25": 4.15}, {"ym": "2022-09", "city": "Sydney", "pm25": 14.49}, {"ym": "2022-09", "city": "S\u00e3o Paulo", "pm25": 40.69}, {"ym": "2022-09", "city": "Tokyo", "pm25": 5.55}, {"ym": "2022-10", "city": "Beijing", "pm25": 18.29}, {"ym": "2022-10", "city": "Cairo", "pm25": 34.13}, {"ym": "2022-10", "city": "Delhi", "pm25": 41.74}, {"ym": "2022-10", "city": "Dhaka", "pm25": 28.44}, {"ym": "2022-10", "city": "Lagos", "pm25": 26.03}, {"ym": "2022-10", "city": "London", "pm25": 7.06}, {"ym": "2022-10", "city": "Los Angeles", "pm25": 6.72}, {"ym": "2022-10", "city": "Mexico City", "pm25": 11.69}, {"ym": "2022-10", "city": "Mumbai", "pm25": 21.76}, {"ym": "2022-10", "city": "New York", "pm25": 5.37}, {"ym": "2022-10", "city": "Paris", "pm25": 6.74}, {"ym": "2022-10", "city": "Stockholm", "pm25": 3.82}, {"ym": "2022-10", "city": "Sydney", "pm25": 13.82}, {"ym": "2022-10", "city": "S\u00e3o Paulo", "pm25": 38.11}, {"ym": "2022-10", "city": "Tokyo", "pm25": 6.1}, {"ym": "2022-11", "city": "Beijing", "pm25": 29.86}, {"ym": "2022-11", "city": "Cairo", "pm25": 43.89}, {"ym": "2022-11", "city": "Delhi", "pm25": 61.68}, {"ym": "2022-11", "city": "Dhaka", "pm25": 46.91}, {"ym": "2022-11", "city": "Lagos", "pm25": 37.05}, {"ym": "2022-11", "city": "London", "pm25": 8.87}, {"ym": "2022-11", "city": "Los Angeles", "pm25": 12.07}, {"ym": "2022-11", "city": "Mexico City", "pm25": 17.23}, {"ym": "2022-11", "city": "Mumbai", "pm25": 31.84}, {"ym": "2022-11", "city": "New York", "pm25": 7.36}, {"ym": "2022-11", "city": "Paris", "pm25": 9.55}, {"ym": "2022-11", "city": "Stockholm", "pm25": 5.46}, {"ym": "2022-11", "city": "Sydney", "pm25": 12.61}, {"ym": "2022-11", "city": "S\u00e3o Paulo", "pm25": 33.69}, {"ym": "2022-11", "city": "Tokyo", "pm25": 9.79}, {"ym": "2022-12", "city": "Beijing", "pm25": 49.57}, {"ym": "2022-12", "city": "Cairo", "pm25": 66.61}, {"ym": "2022-12", "city": "Delhi", "pm25": 81.88}, {"ym": "2022-12", "city": "Dhaka", "pm25": 75.53}, {"ym": "2022-12", "city": "Lagos", "pm25": 53.73}, {"ym": "2022-12", "city": "London", "pm25": 12.9}, {"ym": "2022-12", "city": "Los Angeles", "pm25": 19.08}, {"ym": "2022-12", "city": "Mexico City", "pm25": 30.56}, {"ym": "2022-12", "city": "Mumbai", "pm25": 44.21}, {"ym": "2022-12", "city": "New York", "pm25": 10.58}, {"ym": "2022-12", "city": "Paris", "pm25": 11.65}, {"ym": "2022-12", "city": "Stockholm", "pm25": 6.92}, {"ym": "2022-12", "city": "Sydney", "pm25": 9.99}, {"ym": "2022-12", "city": "S\u00e3o Paulo", "pm25": 25.65}, {"ym": "2022-12", "city": "Tokyo", "pm25": 13.64}, {"ym": "2023-01", "city": "Beijing", "pm25": 76.99}, {"ym": "2023-01", "city": "Cairo", "pm25": 85.98}, {"ym": "2023-01", "city": "Delhi", "pm25": 116.64}, {"ym": "2023-01", "city": "Dhaka", "pm25": 111.87}, {"ym": "2023-01", "city": "Lagos", "pm25": 72.26}, {"ym": "2023-01", "city": "London", "pm25": 17.05}, {"ym": "2023-01", "city": "Los Angeles", "pm25": 24.75}, {"ym": "2023-01", "city": "Mexico City", "pm25": 39.29}, {"ym": "2023-01", "city": "Mumbai", "pm25": 59.01}, {"ym": "2023-01", "city": "New York", "pm25": 14.86}, {"ym": "2023-01", "city": "Paris", "pm25": 14.51}, {"ym": "2023-01", "city": "Stockholm", "pm25": 8.93}, {"ym": "2023-01", "city": "Sydney", "pm25": 6.86}, {"ym": "2023-01", "city": "S\u00e3o Paulo", "pm25": 15.86}, {"ym": "2023-01", "city": "Tokyo", "pm25": 18.26}, {"ym": "2023-02", "city": "Beijing", "pm25": 94.74}, {"ym": "2023-02", "city": "Cairo", "pm25": 101.38}, {"ym": "2023-02", "city": "Delhi", "pm25": 142.61}, {"ym": "2023-02", "city": "Dhaka", "pm25": 127.02}, {"ym": "2023-02", "city": "Lagos", "pm25": 83.8}, {"ym": "2023-02", "city": "London", "pm25": 19.91}, {"ym": "2023-02", "city": "Los Angeles", "pm25": 32.07}, {"ym": "2023-02", "city": "Mexico City", "pm25": 49.26}, {"ym": "2023-02", "city": "Mumbai", "pm25": 68.97}, {"ym": "2023-02", "city": "New York", "pm25": 17.55}, {"ym": "2023-02", "city": "Paris", "pm25": 16.86}, {"ym": "2023-02", "city": "Stockholm", "pm25": 10.94}, {"ym": "2023-02", "city": "Sydney", "pm25": 5.54}, {"ym": "2023-02", "city": "S\u00e3o Paulo", "pm25": 9.85}, {"ym": "2023-02", "city": "Tokyo", "pm25": 22.31}, {"ym": "2023-03", "city": "Beijing", "pm25": 99.75}, {"ym": "2023-03", "city": "Cairo", "pm25": 103.97}, {"ym": "2023-03", "city": "Delhi", "pm25": 150.06}, {"ym": "2023-03", "city": "Dhaka", "pm25": 142.7}, {"ym": "2023-03", "city": "Lagos", "pm25": 91.65}, {"ym": "2023-03", "city": "London", "pm25": 21.05}, {"ym": "2023-03", "city": "Los Angeles", "pm25": 33.75}, {"ym": "2023-03", "city": "Mexico City", "pm25": 50.81}, {"ym": "2023-03", "city": "Mumbai", "pm25": 77.47}, {"ym": "2023-03", "city": "New York", "pm25": 18.66}, {"ym": "2023-03", "city": "Paris", "pm25": 18.35}, {"ym": "2023-03", "city": "Stockholm", "pm25": 11.24}, {"ym": "2023-03", "city": "Sydney", "pm25": 5.52}, {"ym": "2023-03", "city": "S\u00e3o Paulo", "pm25": 4.65}, {"ym": "2023-03", "city": "Tokyo", "pm25": 23.42}, {"ym": "2023-04", "city": "Beijing", "pm25": 98.65}, {"ym": "2023-04", "city": "Cairo", "pm25": 104.73}, {"ym": "2023-04", "city": "Delhi", "pm25": 151.17}, {"ym": "2023-04", "city": "Dhaka", "pm25": 131.79}, {"ym": "2023-04", "city": "Lagos", "pm25": 90.54}, {"ym": "2023-04", "city": "London", "pm25": 19.67}, {"ym": "2023-04", "city": "Los Angeles", "pm25": 31.75}, {"ym": "2023-04", "city": "Mexico City", "pm25": 50.63}, {"ym": "2023-04", "city": "Mumbai", "pm25": 73.82}, {"ym": "2023-04", "city": "New York", "pm25": 17.65}, {"ym": "2023-04", "city": "Paris", "pm25": 17.83}, {"ym": "2023-04", "city": "Stockholm", "pm25": 11.05}, {"ym": "2023-04", "city": "Sydney", "pm25": 5.03}, {"ym": "2023-04", "city": "S\u00e3o Paulo", "pm25": 6.64}, {"ym": "2023-04", "city": "Tokyo", "pm25": 22.31}, {"ym": "2023-05", "city": "Beijing", "pm25": 83.73}, {"ym": "2023-05", "city": "Cairo", "pm25": 88.95}, {"ym": "2023-05", "city": "Delhi", "pm25": 127.94}, {"ym": "2023-05", "city": "Dhaka", "pm25": 114.51}, {"ym": "2023-05", "city": "Lagos", "pm25": 77.08}, {"ym": "2023-05", "city": "London", "pm25": 18.61}, {"ym": "2023-05", "city": "Los Angeles", "pm25": 26.9}, {"ym": "2023-05", "city": "Mexico City", "pm25": 43.33}, {"ym": "2023-05", "city": "Mumbai", "pm25": 62.28}, {"ym": "2023-05", "city": "New York", "pm25": 15.97}, {"ym": "2023-05", "city": "Paris", "pm25": 16.04}, {"ym": "2023-05", "city": "Stockholm", "pm25": 9.55}, {"ym": "2023-05", "city": "Sydney", "pm25": 6.32}, {"ym": "2023-05", "city": "S\u00e3o Paulo", "pm25": 11.95}, {"ym": "2023-05", "city": "Tokyo", "pm25": 19.9}, {"ym": "2023-06", "city": "Beijing", "pm25": 64.74}, {"ym": "2023-06", "city": "Cairo", "pm25": 76.49}, {"ym": "2023-06", "city": "Delhi", "pm25": 94.68}, {"ym": "2023-06", "city": "Dhaka", "pm25": 85.03}, {"ym": "2023-06", "city": "Lagos", "pm25": 62.12}, {"ym": "2023-06", "city": "London", "pm25": 14.44}, {"ym": "2023-06", "city": "Los Angeles", "pm25": 20.86}, {"ym": "2023-06", "city": "Mexico City", "pm25": 33.16}, {"ym": "2023-06", "city": "Mumbai", "pm25": 49.0}, {"ym": "2023-06", "city": "New York", "pm25": 12.71}, {"ym": "2023-06", "city": "Paris", "pm25": 13.39}, {"ym": "2023-06", "city": "Stockholm", "pm25": 7.84}, {"ym": "2023-06", "city": "Sydney", "pm25": 8.79}, {"ym": "2023-06", "city": "S\u00e3o Paulo", "pm25": 22.11}, {"ym": "2023-06", "city": "Tokyo", "pm25": 15.03}, {"ym": "2023-07", "city": "Beijing", "pm25": 38.41}, {"ym": "2023-07", "city": "Cairo", "pm25": 52.16}, {"ym": "2023-07", "city": "Delhi", "pm25": 63.67}, {"ym": "2023-07", "city": "Dhaka", "pm25": 57.79}, {"ym": "2023-07", "city": "Lagos", "pm25": 42.81}, {"ym": "2023-07", "city": "London", "pm25": 10.18}, {"ym": "2023-07", "city": "Los Angeles", "pm25": 14.92}, {"ym": "2023-07", "city": "Mexico City", "pm25": 22.84}, {"ym": "2023-07", "city": "Mumbai", "pm25": 34.79}, {"ym": "2023-07", "city": "New York", "pm25": 8.15}, {"ym": "2023-07", "city": "Paris", "pm25": 9.6}, {"ym": "2023-07", "city": "Stockholm", "pm25": 5.42}, {"ym": "2023-07", "city": "Sydney", "pm25": 10.9}, {"ym": "2023-07", "city": "S\u00e3o Paulo", "pm25": 28.48}, {"ym": "2023-07", "city": "Tokyo", "pm25": 10.98}, {"ym": "2023-08", "city": "Beijing", "pm25": 20.51}, {"ym": "2023-08", "city": "Cairo", "pm25": 32.6}, {"ym": "2023-08", "city": "Delhi", "pm25": 43.07}, {"ym": "2023-08", "city": "Dhaka", "pm25": 38.36}, {"ym": "2023-08", "city": "Lagos", "pm25": 28.08}, {"ym": "2023-08", "city": "London", "pm25": 6.84}, {"ym": "2023-08", "city": "Los Angeles", "pm25": 8.86}, {"ym": "2023-08", "city": "Mexico City", "pm25": 15.03}, {"ym": "2023-08", "city": "Mumbai", "pm25": 20.08}, {"ym": "2023-08", "city": "New York", "pm25": 6.46}, {"ym": "2023-08", "city": "Paris", "pm25": 7.57}, {"ym": "2023-08", "city": "Stockholm", "pm25": 4.57}, {"ym": "2023-08", "city": "Sydney", "pm25": 13.47}, {"ym": "2023-08", "city": "S\u00e3o Paulo", "pm25": 37.3}, {"ym": "2023-08", "city": "Tokyo", "pm25": 7.23}, {"ym": "2023-09", "city": "Beijing", "pm25": 12.4}, {"ym": "2023-09", "city": "Cairo", "pm25": 28.81}, {"ym": "2023-09", "city": "Delhi", "pm25": 41.14}, {"ym": "2023-09", "city": "Dhaka", "pm25": 30.06}, {"ym": "2023-09", "city": "Lagos", "pm25": 20.1}, {"ym": "2023-09", "city": "London", "pm25": 5.74}, {"ym": "2023-09", "city": "Los Angeles", "pm25": 5.4}, {"ym": "2023-09", "city": "Mexico City", "pm25": 8.44}, {"ym": "2023-09", "city": "Mumbai", "pm25": 15.57}, {"ym": "2023-09", "city": "New York", "pm25": 4.41}, {"ym": "2023-09", "city": "Paris", "pm25": 5.81}, {"ym": "2023-09", "city": "Stockholm", "pm25": 4.05}, {"ym": "2023-09", "city": "Sydney", "pm25": 14.48}, {"ym": "2023-09", "city": "S\u00e3o Paulo", "pm25": 40.58}, {"ym": "2023-09", "city": "Tokyo", "pm25": 6.13}, {"ym": "2023-10", "city": "Beijing", "pm25": 14.53}, {"ym": "2023-10", "city": "Cairo", "pm25": 31.01}, {"ym": "2023-10", "city": "Delhi", "pm25": 43.29}, {"ym": "2023-10", "city": "Dhaka", "pm25": 30.62}, {"ym": "2023-10", "city": "Lagos", "pm25": 22.42}, {"ym": "2023-10", "city": "London", "pm25": 7.81}, {"ym": "2023-10", "city": "Los Angeles", "pm25": 5.89}, {"ym": "2023-10", "city": "Mexico City", "pm25": 12.89}, {"ym": "2023-10", "city": "Mumbai", "pm25": 18.16}, {"ym": "2023-10", "city": "New York", "pm25": 5.58}, {"ym": "2023-10", "city": "Paris", "pm25": 7.04}, {"ym": "2023-10", "city": "Stockholm", "pm25": 4.41}, {"ym": "2023-10", "city": "Sydney", "pm25": 13.91}, {"ym": "2023-10", "city": "S\u00e3o Paulo", "pm25": 39.79}, {"ym": "2023-10", "city": "Tokyo", "pm25": 6.43}, {"ym": "2023-11", "city": "Beijing", "pm25": 29.63}, {"ym": "2023-11", "city": "Cairo", "pm25": 45.9}, {"ym": "2023-11", "city": "Delhi", "pm25": 58.94}, {"ym": "2023-11", "city": "Dhaka", "pm25": 46.38}, {"ym": "2023-11", "city": "Lagos", "pm25": 33.91}, {"ym": "2023-11", "city": "London", "pm25": 8.92}, {"ym": "2023-11", "city": "Los Angeles", "pm25": 12.7}, {"ym": "2023-11", "city": "Mexico City", "pm25": 19.17}, {"ym": "2023-11", "city": "Mumbai", "pm25": 32.76}, {"ym": "2023-11", "city": "New York", "pm25": 7.43}, {"ym": "2023-11", "city": "Paris", "pm25": 9.88}, {"ym": "2023-11", "city": "Stockholm", "pm25": 4.98}, {"ym": "2023-11", "city": "Sydney", "pm25": 12.17}, {"ym": "2023-11", "city": "S\u00e3o Paulo", "pm25": 34.14}, {"ym": "2023-11", "city": "Tokyo", "pm25": 9.44}, {"ym": "2023-12", "city": "Beijing", "pm25": 52.8}, {"ym": "2023-12", "city": "Cairo", "pm25": 66.05}, {"ym": "2023-12", "city": "Delhi", "pm25": 84.12}, {"ym": "2023-12", "city": "Dhaka", "pm25": 79.92}, {"ym": "2023-12", "city": "Lagos", "pm25": 59.42}, {"ym": "2023-12", "city": "London", "pm25": 12.75}, {"ym": "2023-12", "city": "Los Angeles", "pm25": 18.14}, {"ym": "2023-12", "city": "Mexico City", "pm25": 28.98}, {"ym": "2023-12", "city": "Mumbai", "pm25": 42.6}, {"ym": "2023-12", "city": "New York", "pm25": 11.15}, {"ym": "2023-12", "city": "Paris", "pm25": 11.38}, {"ym": "2023-12", "city": "Stockholm", "pm25": 7.08}, {"ym": "2023-12", "city": "Sydney", "pm25": 9.5}, {"ym": "2023-12", "city": "S\u00e3o Paulo", "pm25": 25.63}, {"ym": "2023-12", "city": "Tokyo", "pm25": 12.84}], "cat_dist": [{"city": "Beijing", "aqi_category": "Good", "count": 174, "pct": 9.5}, {"city": "Beijing", "aqi_category": "Hazardous", "count": 1, "pct": 0.1}, {"city": "Beijing", "aqi_category": "Moderate", "count": 446, "pct": 24.4}, {"city": "Beijing", "aqi_category": "Unhealthy", "count": 932, "pct": 51.1}, {"city": "Beijing", "aqi_category": "Unhealthy for Sensitive Groups", "count": 266, "pct": 14.6}, {"city": "Beijing", "aqi_category": "Very Unhealthy", "count": 6, "pct": 0.3}, {"city": "Cairo", "aqi_category": "Good", "count": 16, "pct": 0.9}, {"city": "Cairo", "aqi_category": "Hazardous", "count": 1, "pct": 0.1}, {"city": "Cairo", "aqi_category": "Moderate", "count": 291, "pct": 15.9}, {"city": "Cairo", "aqi_category": "Unhealthy", "count": 1143, "pct": 62.6}, {"city": "Cairo", "aqi_category": "Unhealthy for Sensitive Groups", "count": 364, "pct": 19.9}, {"city": "Cairo", "aqi_category": "Very Unhealthy", "count": 10, "pct": 0.5}, {"city": "Delhi", "aqi_category": "Good", "count": 14, "pct": 0.8}, {"city": "Delhi", "aqi_category": "Hazardous", "count": 5, "pct": 0.3}, {"city": "Delhi", "aqi_category": "Moderate", "count": 189, "pct": 10.4}, {"city": "Delhi", "aqi_category": "Unhealthy", "count": 1124, "pct": 61.6}, {"city": "Delhi", "aqi_category": "Unhealthy for Sensitive Groups", "count": 303, "pct": 16.6}, {"city": "Delhi", "aqi_category": "Very Unhealthy", "count": 190, "pct": 10.4}, {"city": "Dhaka", "aqi_category": "Good", "count": 33, "pct": 1.8}, {"city": "Dhaka", "aqi_category": "Hazardous", "count": 2, "pct": 0.1}, {"city": "Dhaka", "aqi_category": "Moderate", "count": 290, "pct": 15.9}, {"city": "Dhaka", "aqi_category": "Unhealthy", "count": 1156, "pct": 63.3}, {"city": "Dhaka", "aqi_category": "Unhealthy for Sensitive Groups", "count": 295, "pct": 16.2}, {"city": "Dhaka", "aqi_category": "Very Unhealthy", "count": 49, "pct": 2.7}, {"city": "Lagos", "aqi_category": "Good", "count": 49, "pct": 2.7}, {"city": "Lagos", "aqi_category": "Moderate", "count": 445, "pct": 24.4}, {"city": "Lagos", "aqi_category": "Unhealthy", "count": 953, "pct": 52.2}, {"city": "Lagos", "aqi_category": "Unhealthy for Sensitive Groups", "count": 372, "pct": 20.4}, {"city": "Lagos", "aqi_category": "Very Unhealthy", "count": 6, "pct": 0.3}, {"city": "London", "aqi_category": "Good", "count": 808, "pct": 44.3}, {"city": "London", "aqi_category": "Moderate", "count": 1011, "pct": 55.4}, {"city": "London", "aqi_category": "Unhealthy for Sensitive Groups", "count": 6, "pct": 0.3}, {"city": "Los Angeles", "aqi_category": "Good", "count": 560, "pct": 30.7}, {"city": "Los Angeles", "aqi_category": "Moderate", "count": 1152, "pct": 63.1}, {"city": "Los Angeles", "aqi_category": "Unhealthy", "count": 3, "pct": 0.2}, {"city": "Los Angeles", "aqi_category": "Unhealthy for Sensitive Groups", "count": 110, "pct": 6.0}, {"city": "Mexico City", "aqi_category": "Good", "count": 262, "pct": 14.4}, {"city": "Mexico City", "aqi_category": "Moderate", "count": 759, "pct": 41.6}, {"city": "Mexico City", "aqi_category": "Unhealthy", "count": 123, "pct": 6.7}, {"city": "Mexico City", "aqi_category": "Unhealthy for Sensitive Groups", "count": 681, "pct": 37.3}, {"city": "Mumbai", "aqi_category": "Good", "count": 93, "pct": 5.1}, {"city": "Mumbai", "aqi_category": "Moderate", "count": 588, "pct": 32.2}, {"city": "Mumbai", "aqi_category": "Unhealthy", "count": 726, "pct": 39.8}, {"city": "Mumbai", "aqi_category": "Unhealthy for Sensitive Groups", "count": 417, "pct": 22.8}, {"city": "Mumbai", "aqi_category": "Very Unhealthy", "count": 1, "pct": 0.1}, {"city": "New York", "aqi_category": "Good", "count": 949, "pct": 52.0}, {"city": "New York", "aqi_category": "Moderate", "count": 874, "pct": 47.9}, {"city": "New York", "aqi_category": "Unhealthy for Sensitive Groups", "count": 2, "pct": 0.1}, {"city": "Paris", "aqi_category": "Good", "count": 872, "pct": 47.8}, {"city": "Paris", "aqi_category": "Moderate", "count": 953, "pct": 52.2}, {"city": "Stockholm", "aqi_category": "Good", "count": 1534, "pct": 84.1}, {"city": "Stockholm", "aqi_category": "Moderate", "count": 291, "pct": 15.9}, {"city": "Sydney", "aqi_category": "Good", "count": 1237, "pct": 67.8}, {"city": "Sydney", "aqi_category": "Moderate", "count": 588, "pct": 32.2}, {"city": "S\u00e3o Paulo", "aqi_category": "Good", "count": 471, "pct": 25.8}, {"city": "S\u00e3o Paulo", "aqi_category": "Moderate", "count": 889, "pct": 48.7}, {"city": "S\u00e3o Paulo", "aqi_category": "Unhealthy", "count": 10, "pct": 0.5}, {"city": "S\u00e3o Paulo", "aqi_category": "Unhealthy for Sensitive Groups", "count": 455, "pct": 24.9}, {"city": "Tokyo", "aqi_category": "Good", "count": 728, "pct": 39.9}, {"city": "Tokyo", "aqi_category": "Moderate", "count": 1092, "pct": 59.8}, {"city": "Tokyo", "aqi_category": "Unhealthy for Sensitive Groups", "count": 5, "pct": 0.3}], "health_city": [{"city": "Beijing", "total_deaths": 734.6, "total_econ": 317427.6, "avg_resp": 17.15, "avg_cardio": 10.37, "avg_asthma": 22.85, "avg_school_abs": 4.3}, {"city": "Cairo", "total_deaths": 897.7, "total_econ": 387286.9, "avg_resp": 20.84, "avg_cardio": 12.67, "avg_asthma": 28.37, "avg_school_abs": 5.45}, {"city": "Delhi", "total_deaths": 1854.7, "total_econ": 813360.1, "avg_resp": 28.01, "avg_cardio": 16.87, "avg_asthma": 37.2, "avg_school_abs": 7.22}, {"city": "Dhaka", "total_deaths": 1103.7, "total_econ": 479358.8, "avg_resp": 24.71, "avg_cardio": 14.96, "avg_asthma": 32.9, "avg_school_abs": 6.16}, {"city": "Lagos", "total_deaths": 528.1, "total_econ": 223900.8, "avg_resp": 16.77, "avg_cardio": 10.33, "avg_asthma": 23.04, "avg_school_abs": 4.48}, {"city": "London", "total_deaths": 78.2, "total_econ": 28043.5, "avg_resp": 3.39, "avg_cardio": 2.23, "avg_asthma": 4.9, "avg_school_abs": 0.87}, {"city": "Los Angeles", "total_deaths": 159.7, "total_econ": 63092.2, "avg_resp": 5.39, "avg_cardio": 3.38, "avg_asthma": 7.65, "avg_school_abs": 1.49}, {"city": "Mexico City", "total_deaths": 431.4, "total_econ": 181818.8, "avg_resp": 9.23, "avg_cardio": 5.77, "avg_asthma": 12.77, "avg_school_abs": 2.33}, {"city": "Mumbai", "total_deaths": 574.6, "total_econ": 243831.5, "avg_resp": 13.68, "avg_cardio": 8.46, "avg_asthma": 18.74, "avg_school_abs": 3.67}, {"city": "New York", "total_deaths": 63.9, "total_econ": 21114.0, "avg_resp": 2.85, "avg_cardio": 1.88, "avg_asthma": 4.14, "avg_school_abs": 0.79}, {"city": "Paris", "total_deaths": 89.3, "total_econ": 31096.4, "avg_resp": 3.04, "avg_cardio": 2.06, "avg_asthma": 4.51, "avg_school_abs": 0.94}, {"city": "Stockholm", "total_deaths": 16.2, "total_econ": 1688.1, "avg_resp": 1.68, "avg_cardio": 1.15, "avg_asthma": 2.68, "avg_school_abs": 0.59}, {"city": "Sydney", "total_deaths": 35.1, "total_econ": 10291.6, "avg_resp": 2.21, "avg_cardio": 1.47, "avg_asthma": 3.36, "avg_school_abs": 0.64}, {"city": "S\u00e3o Paulo", "total_deaths": 317.4, "total_econ": 131121.6, "avg_resp": 6.64, "avg_cardio": 4.17, "avg_asthma": 9.25, "avg_school_abs": 1.72}, {"city": "Tokyo", "total_deaths": 121.9, "total_econ": 46823.5, "avg_resp": 3.74, "avg_cardio": 2.32, "avg_asthma": 5.24, "avg_school_abs": 1.03}], "seasonal": [{"city": "Beijing", "season": "Autumn", "pm25": 20.43}, {"city": "Beijing", "season": "Spring", "pm25": 94.12}, {"city": "Beijing", "season": "Summer", "pm25": 40.16}, {"city": "Beijing", "season": "Winter", "pm25": 74.76}, {"city": "Cairo", "season": "Autumn", "pm25": 37.37}, {"city": "Cairo", "season": "Spring", "pm25": 102.02}, {"city": "Cairo", "season": "Summer", "pm25": 55.09}, {"city": "Cairo", "season": "Winter", "pm25": 85.52}, {"city": "Delhi", "season": "Autumn", "pm25": 45.9}, {"city": "Delhi", "season": "Spring", "pm25": 142.45}, {"city": "Delhi", "season": "Summer", "pm25": 69.78}, {"city": "Delhi", "season": "Winter", "pm25": 114.7}, {"city": "Dhaka", "season": "Autumn", "pm25": 36.44}, {"city": "Dhaka", "season": "Spring", "pm25": 127.3}, {"city": "Dhaka", "season": "Summer", "pm25": 61.75}, {"city": "Dhaka", "season": "Winter", "pm25": 104.28}, {"city": "Lagos", "season": "Autumn", "pm25": 29.35}, {"city": "Lagos", "season": "Spring", "pm25": 86.02}, {"city": "Lagos", "season": "Summer", "pm25": 44.22}, {"city": "Lagos", "season": "Winter", "pm25": 70.48}, {"city": "London", "season": "Autumn", "pm25": 7.21}, {"city": "London", "season": "Spring", "pm25": 20.05}, {"city": "London", "season": "Summer", "pm25": 10.43}, {"city": "London", "season": "Winter", "pm25": 16.72}, {"city": "Los Angeles", "season": "Autumn", "pm25": 8.34}, {"city": "Los Angeles", "season": "Spring", "pm25": 31.03}, {"city": "Los Angeles", "season": "Summer", "pm25": 14.68}, {"city": "Los Angeles", "season": "Winter", "pm25": 24.98}, {"city": "Mexico City", "season": "Autumn", "pm25": 14.23}, {"city": "Mexico City", "season": "Spring", "pm25": 49.71}, {"city": "Mexico City", "season": "Summer", "pm25": 23.43}, {"city": "Mexico City", "season": "Winter", "pm25": 39.7}, {"city": "Mumbai", "season": "Autumn", "pm25": 22.71}, {"city": "Mumbai", "season": "Spring", "pm25": 72.22}, {"city": "Mumbai", "season": "Summer", "pm25": 35.1}, {"city": "Mumbai", "season": "Winter", "pm25": 57.5}, {"city": "New York", "season": "Autumn", "pm25": 6.0}, {"city": "New York", "season": "Spring", "pm25": 17.32}, {"city": "New York", "season": "Summer", "pm25": 9.01}, {"city": "New York", "season": "Winter", "pm25": 14.35}, {"city": "Paris", "season": "Autumn", "pm25": 7.69}, {"city": "Paris", "season": "Spring", "pm25": 17.4}, {"city": "Paris", "season": "Summer", "pm25": 10.55}, {"city": "Paris", "season": "Winter", "pm25": 14.53}, {"city": "Stockholm", "season": "Autumn", "pm25": 4.49}, {"city": "Stockholm", "season": "Spring", "pm25": 10.76}, {"city": "Stockholm", "season": "Summer", "pm25": 6.04}, {"city": "Stockholm", "season": "Winter", "pm25": 9.0}, {"city": "Sydney", "season": "Autumn", "pm25": 13.75}, {"city": "Sydney", "season": "Spring", "pm25": 5.61}, {"city": "Sydney", "season": "Summer", "pm25": 11.18}, {"city": "Sydney", "season": "Winter", "pm25": 7.75}, {"city": "S\u00e3o Paulo", "season": "Autumn", "pm25": 38.52}, {"city": "S\u00e3o Paulo", "season": "Spring", "pm25": 9.1}, {"city": "S\u00e3o Paulo", "season": "Summer", "pm25": 30.07}, {"city": "S\u00e3o Paulo", "season": "Winter", "pm25": 17.69}, {"city": "Tokyo", "season": "Autumn", "pm25": 7.35}, {"city": "Tokyo", "season": "Spring", "pm25": 21.99}, {"city": "Tokyo", "season": "Summer", "pm25": 11.24}, {"city": "Tokyo", "season": "Winter", "pm25": 17.89}], "yoy": [{"year": 2019, "city": "Beijing", "pm25": 59.37}, {"year": 2019, "city": "Cairo", "pm25": 71.56}, {"year": 2019, "city": "Delhi", "pm25": 94.92}, {"year": 2019, "city": "Dhaka", "pm25": 82.68}, {"year": 2019, "city": "Lagos", "pm25": 58.31}, {"year": 2019, "city": "London", "pm25": 13.61}, {"year": 2019, "city": "Los Angeles", "pm25": 20.17}, {"year": 2019, "city": "Mexico City", "pm25": 31.58}, {"year": 2019, "city": "Mumbai", "pm25": 46.82}, {"year": 2019, "city": "New York", "pm25": 11.81}, {"year": 2019, "city": "Paris", "pm25": 12.7}, {"year": 2019, "city": "Stockholm", "pm25": 7.62}, {"year": 2019, "city": "Sydney", "pm25": 9.64}, {"year": 2019, "city": "S\u00e3o Paulo", "pm25": 24.35}, {"year": 2019, "city": "Tokyo", "pm25": 14.97}, {"year": 2020, "city": "Beijing", "pm25": 56.83}, {"year": 2020, "city": "Cairo", "pm25": 71.07}, {"year": 2020, "city": "Delhi", "pm25": 94.84}, {"year": 2020, "city": "Dhaka", "pm25": 81.36}, {"year": 2020, "city": "Lagos", "pm25": 57.26}, {"year": 2020, "city": "London", "pm25": 13.72}, {"year": 2020, "city": "Los Angeles", "pm25": 19.96}, {"year": 2020, "city": "Mexico City", "pm25": 32.3}, {"year": 2020, "city": "Mumbai", "pm25": 46.99}, {"year": 2020, "city": "New York", "pm25": 11.84}, {"year": 2020, "city": "Paris", "pm25": 12.69}, {"year": 2020, "city": "Stockholm", "pm25": 7.72}, {"year": 2020, "city": "Sydney", "pm25": 9.71}, {"year": 2020, "city": "S\u00e3o Paulo", "pm25": 23.99}, {"year": 2020, "city": "Tokyo", "pm25": 14.59}, {"year": 2021, "city": "Beijing", "pm25": 57.09}, {"year": 2021, "city": "Cairo", "pm25": 69.08}, {"year": 2021, "city": "Delhi", "pm25": 91.71}, {"year": 2021, "city": "Dhaka", "pm25": 83.0}, {"year": 2021, "city": "Lagos", "pm25": 57.77}, {"year": 2021, "city": "London", "pm25": 13.57}, {"year": 2021, "city": "Los Angeles", "pm25": 19.5}, {"year": 2021, "city": "Mexico City", "pm25": 32.36}, {"year": 2021, "city": "Mumbai", "pm25": 47.19}, {"year": 2021, "city": "New York", "pm25": 11.64}, {"year": 2021, "city": "Paris", "pm25": 12.54}, {"year": 2021, "city": "Stockholm", "pm25": 7.53}, {"year": 2021, "city": "Sydney", "pm25": 9.67}, {"year": 2021, "city": "S\u00e3o Paulo", "pm25": 23.98}, {"year": 2021, "city": "Tokyo", "pm25": 14.47}, {"year": 2022, "city": "Beijing", "pm25": 56.56}, {"year": 2022, "city": "Cairo", "pm25": 70.36}, {"year": 2022, "city": "Delhi", "pm25": 91.83}, {"year": 2022, "city": "Dhaka", "pm25": 82.46}, {"year": 2022, "city": "Lagos", "pm25": 57.43}, {"year": 2022, "city": "London", "pm25": 13.55}, {"year": 2022, "city": "Los Angeles", "pm25": 19.58}, {"year": 2022, "city": "Mexico City", "pm25": 31.59}, {"year": 2022, "city": "Mumbai", "pm25": 47.38}, {"year": 2022, "city": "New York", "pm25": 11.38}, {"year": 2022, "city": "Paris", "pm25": 12.47}, {"year": 2022, "city": "Stockholm", "pm25": 7.5}, {"year": 2022, "city": "Sydney", "pm25": 9.43}, {"year": 2022, "city": "S\u00e3o Paulo", "pm25": 23.72}, {"year": 2022, "city": "Tokyo", "pm25": 14.59}, {"year": 2023, "city": "Beijing", "pm25": 57.01}, {"year": 2023, "city": "Cairo", "pm25": 67.95}, {"year": 2023, "city": "Delhi", "pm25": 92.8}, {"year": 2023, "city": "Dhaka", "pm25": 82.76}, {"year": 2023, "city": "Lagos", "pm25": 56.85}, {"year": 2023, "city": "London", "pm25": 13.55}, {"year": 2023, "city": "Los Angeles", "pm25": 19.59}, {"year": 2023, "city": "Mexico City", "pm25": 31.05}, {"year": 2023, "city": "Mumbai", "pm25": 46.07}, {"year": 2023, "city": "New York", "pm25": 11.68}, {"year": 2023, "city": "Paris", "pm25": 12.33}, {"year": 2023, "city": "Stockholm", "pm25": 7.48}, {"year": 2023, "city": "Sydney", "pm25": 9.4}, {"year": 2023, "city": "S\u00e3o Paulo", "pm25": 23.15}, {"year": 2023, "city": "Tokyo", "pm25": 14.48}], "policy": [{"city": "Delhi", "policy": "Odd-Even Vehicle Scheme", "start_date": "2019-11-01", "end_date": "2019-11-15", "pm25_reduction_pct": 12}, {"city": "Delhi", "policy": "GRAP (Graded Response Plan)", "start_date": "2020-10-15", "end_date": "2021-03-01", "pm25_reduction_pct": 18}, {"city": "Beijing", "policy": "Coal Ban - Residential Heating", "start_date": "2019-09-01", "end_date": null, "pm25_reduction_pct": 22}, {"city": "Beijing", "policy": "Vehicle Emission Standards VI", "start_date": "2020-07-01", "end_date": null, "pm25_reduction_pct": 15}, {"city": "London", "policy": "ULEZ Expansion", "start_date": "2021-10-25", "end_date": null, "pm25_reduction_pct": 8}, {"city": "Los Angeles", "policy": "Zero-Emission Vehicle Mandate", "start_date": "2020-01-01", "end_date": null, "pm25_reduction_pct": 10}, {"city": "Mexico City", "policy": "Hoy No Circula (expanded)", "start_date": "2019-03-01", "end_date": null, "pm25_reduction_pct": 9}, {"city": "S\u00e3o Paulo", "policy": "Bus Fleet Electrification", "start_date": "2021-06-01", "end_date": null, "pm25_reduction_pct": 7}, {"city": "Cairo", "policy": "Industrial Emission Standards", "start_date": "2022-01-01", "end_date": null, "pm25_reduction_pct": 14}, {"city": "Tokyo", "policy": "PM2.5 National Action Plan", "start_date": "2019-01-01", "end_date": null, "pm25_reduction_pct": 11}, {"city": "Paris", "policy": "Low Emission Zone Expansion", "start_date": "2021-06-01", "end_date": null, "pm25_reduction_pct": 7}, {"city": "Stockholm", "policy": "Congestion Pricing Enhanced", "start_date": "2020-01-01", "end_date": null, "pm25_reduction_pct": 5}]};
+
+// ── Color palette ──────────────────────────────────────────────
+const CITY_COLORS = {
+  'Delhi':       '#e8593c',
+  'Dhaka':       '#e24b4b',
+  'Cairo':       '#ba7517',
+  'Lagos':       '#d4537e',
+  'Beijing':     '#7f77dd',
+  'Mumbai':      '#ef9f27',
+  'Mexico City': '#3b8bd4',
+  'São Paulo':   '#1d9e75',
+  'Los Angeles': '#53c0f0',
+  'Tokyo':       '#b05535',
+  'London':      '#534ab7',
+  'Paris':       '#9966cc',
+  'New York':    '#1d9e75',
+  'Sydney':      '#5dcaa5',
+  'Stockholm':   '#0f6e56',
+};
+const PALETTE = Object.values(CITY_COLORS);
+
+// ── Chart.js global defaults ───────────────────────────────────
+Chart.defaults.color = '#8b949e';
+Chart.defaults.borderColor = '#30363d';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.padding = 14;
+
+// ── Data helpers ───────────────────────────────────────────────
+const cities = RAW.city_summary.map(d => d.city);
+
+function getCityColor(city) {
+  return CITY_COLORS[city] || '#8b949e';
+}
+
+function aqiClass(cat) {
+  if (cat === 'Good') return 'aqi-good';
+  if (cat === 'Moderate') return 'aqi-moderate';
+  if (cat === 'Unhealthy for Sensitive Groups') return 'aqi-usg';
+  if (cat === 'Unhealthy') return 'aqi-unhealthy';
+  if (cat === 'Very Unhealthy') return 'aqi-very';
+  return 'aqi-hazardous';
+}
+
+// ── Tab switching ──────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${name}')"]`).classList.add('active');
+  document.getElementById('page-' + name).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════════
+// OVERVIEW PAGE
+// ══════════════════════════════════════════════════════════════
+
+// --- Ranking chart ---
+const rankCtx = document.getElementById('rankingChart').getContext('2d');
+const rankData = [...RAW.city_summary].sort((a,b) => a.mean_pm25 - b.mean_pm25);
+new Chart(rankCtx, {
+  type: 'bar',
+  data: {
+    labels: rankData.map(d => d.city),
+    datasets: [{
+      label: 'Mean PM2.5 (μg/m³)',
+      data: rankData.map(d => d.mean_pm25),
+      backgroundColor: rankData.map(d => getCityColor(d.city) + 'cc'),
+      borderColor: rankData.map(d => getCityColor(d.city)),
+      borderWidth: 1,
+      borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${ctx.raw} μg/m³  (${rankData[ctx.dataIndex].who_exceed}% days above WHO)`
+        }
+      },
+      annotation: {
+        annotations: {
+          whoLine: {
+            type: 'line', scaleID: 'x', value: 15,
+            borderColor: '#e24b4a', borderWidth: 1.5, borderDash: [4,3],
+            label: { display: true, content: 'WHO 15', color: '#e24b4a', font: { size: 10 } }
+          }
+        }
+      }
+    },
+    scales: {
+      x: { grid: { color: '#30363d' }, title: { display: true, text: 'Mean PM2.5 (μg/m³)' } },
+      y: { grid: { display: false } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+// --- Category chart ---
+const catCitySelect = document.getElementById('catCitySelect');
+cities.forEach(c => catCitySelect.add(new Option(c, c)));
+let catChart;
+function updateCatChart() {
+  const city = catCitySelect.value;
+  const cityData = RAW.cat_dist.filter(d => d.city === city);
+  const catOrder = ['Good','Moderate','Unhealthy for Sensitive Groups','Unhealthy','Very Unhealthy','Hazardous'];
+  const catColors = ['#1d9e75','#8dc728','#ba7517','#e8593c','#e24b4b','#a32d2d'];
+  const vals = catOrder.map(c => (cityData.find(d => d.aqi_category === c) || {pct:0}).pct);
+  if (catChart) catChart.destroy();
+  catChart = new Chart(document.getElementById('catChart').getContext('2d'), {
+    type: 'doughnut',
+    data: {
+      labels: catOrder,
+      datasets: [{ data: vals, backgroundColor: catColors, borderWidth: 2, borderColor: '#161b22', hoverOffset: 6 }]
+    },
+    options: {
+      plugins: {
+        legend: { position: 'bottom', labels: { font: { size: 10 }, padding: 8 } },
+        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}%` } }
+      },
+      responsive: true, maintainAspectRatio: false
+    }
+  });
+}
+updateCatChart();
+
+// --- WHO table ---
+const whoHtml = [...RAW.city_summary].sort((a,b) => b.who_exceed - a.who_exceed).map(d => {
+  const pct = d.who_exceed;
+  const w = Math.min(pct, 100);
+  const color = pct > 80 ? '#e8593c' : pct > 50 ? '#ba7517' : '#1d9e75';
+  return `<div style="margin-bottom:10px">
+    <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+      <span style="font-size:12px">${d.city}</span>
+      <span style="font-family:var(--mono);font-size:12px;color:${color}">${pct}%</span>
+    </div>
+    <div style="background:var(--surface2);border-radius:3px;height:5px">
+      <div style="width:${w}%;height:100%;border-radius:3px;background:${color};transition:width 0.6s"></div>
+    </div>
+  </div>`;
+}).join('');
+document.getElementById('whoTable').innerHTML = whoHtml;
+
+// --- Scatter: green cover vs PM2.5 ---
+const scCtx = document.getElementById('scatterChart').getContext('2d');
+new Chart(scCtx, {
+  type: 'scatter',
+  data: {
+    datasets: [{
+      label: 'Cities',
+      data: RAW.city_summary.map(d => ({ x: d.green_cover * 100, y: d.mean_pm25, city: d.city })),
+      backgroundColor: RAW.city_summary.map(d => getCityColor(d.city) + 'cc'),
+      borderColor: RAW.city_summary.map(d => getCityColor(d.city)),
+      pointRadius: 7, pointHoverRadius: 9,
+    }]
+  },
+  options: {
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => `${ctx.raw.city}: ${ctx.raw.y} μg/m³ (${ctx.raw.x.toFixed(0)}% green)` } }
+    },
+    scales: {
+      x: { title: { display: true, text: 'Green Cover (%)' }, grid: { color: '#30363d' } },
+      y: { title: { display: true, text: 'Mean PM2.5 (μg/m³)' }, grid: { color: '#30363d' } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
+// TRENDS PAGE
+// ══════════════════════════════════════════════════════════════
+
+// Build time series data
+const allYMs = [...new Set(RAW.monthly_ts.map(d => d.ym))].sort();
+const tsByCity = {};
+cities.forEach(city => {
+  const m = {};
+  RAW.monthly_ts.filter(d => d.city === city).forEach(d => m[d.ym] = d.pm25);
+  tsByCity[city] = allYMs.map(ym => m[ym] ?? null);
+});
+
+// City pills for trend chart
+const defaultTrendCities = ['Delhi', 'Beijing', 'London', 'Stockholm'];
+let selectedTrendCities = new Set(defaultTrendCities);
+
+const pillContainer = document.getElementById('trendCityPills');
+cities.forEach(city => {
+  const btn = document.createElement('button');
+  btn.className = 'city-pill' + (defaultTrendCities.includes(city) ? ' active' : '');
+  btn.textContent = city;
+  btn.style.setProperty('--c', getCityColor(city));
+  btn.onclick = () => {
+    if (selectedTrendCities.has(city)) {
+      if (selectedTrendCities.size > 1) { selectedTrendCities.delete(city); btn.classList.remove('active'); }
+    } else {
+      selectedTrendCities.add(city); btn.classList.add('active');
+    }
+    updateTrendChart();
+  };
+  pillContainer.appendChild(btn);
+});
+
+let trendChart;
+function updateTrendChart() {
+  const datasets = [...selectedTrendCities].map(city => ({
+    label: city,
+    data: tsByCity[city],
+    borderColor: getCityColor(city),
+    backgroundColor: getCityColor(city) + '15',
+    borderWidth: 2,
+    pointRadius: 0, pointHoverRadius: 4,
+    tension: 0.3, fill: false,
+  }));
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart').getContext('2d'), {
+    type: 'line',
+    data: { labels: allYMs, datasets },
+    options: {
+      plugins: { legend: { position: 'top' }, tooltip: { mode: 'index', intersect: false } },
+      scales: {
+        x: { grid: { color: '#30363d' }, ticks: { maxTicksLimit: 18, font: { size: 10 } } },
+        y: { grid: { color: '#30363d' }, title: { display: true, text: 'PM2.5 (μg/m³)' } }
+      },
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index' }
+    }
+  });
+}
+updateTrendChart();
+
+// Seasonal chart
+const seasonSelect = document.getElementById('seasonCitySelect');
+cities.forEach(c => seasonSelect.add(new Option(c, c)));
+let seasonChart;
+function updateSeasonChart() {
+  const city = seasonSelect.value;
+  const seasonOrder = ['Winter','Spring','Summer','Autumn'];
+  const seasonColors = ['#3b8bd4','#1d9e75','#e8593c','#ba7517'];
+  const vals = seasonOrder.map(s => {
+    const d = RAW.seasonal.find(r => r.city === city && r.season === s);
+    return d ? d.pm25 : 0;
+  });
+  if (seasonChart) seasonChart.destroy();
+  seasonChart = new Chart(document.getElementById('seasonChart').getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: seasonOrder,
+      datasets: [{ data: vals, backgroundColor: seasonColors, borderRadius: 5, borderWidth: 0 }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: '#30363d' }, title: { display: true, text: 'Avg PM2.5 (μg/m³)' } }
+      },
+      responsive: true, maintainAspectRatio: false
+    }
+  });
+}
+updateSeasonChart();
+
+// YoY chart
+const yoyCtx = document.getElementById('yoyChart').getContext('2d');
+const yoyYears = [2019,2020,2021,2022,2023];
+const yoyHighlight = ['Delhi','Beijing','London','Stockholm'];
+new Chart(yoyCtx, {
+  type: 'line',
+  data: {
+    labels: yoyYears,
+    datasets: yoyHighlight.map(city => ({
+      label: city,
+      data: yoyYears.map(yr => (RAW.yoy.find(d => d.city === city && d.year === yr) || {}).pm25 || null),
+      borderColor: getCityColor(city),
+      backgroundColor: 'transparent',
+      borderWidth: 2.5,
+      pointRadius: 4, pointHoverRadius: 6,
+      tension: 0.2,
+    }))
+  },
+  options: {
+    plugins: { legend: { position: 'top' } },
+    scales: {
+      x: { grid: { display: false } },
+      y: { grid: { color: '#30363d' }, title: { display: true, text: 'Annual Mean PM2.5' } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+// ══════════════════════════════════════════════════════════════
+// HEALTH PAGE
+// ══════════════════════════════════════════════════════════════
+
+const healthSorted = [...RAW.health_city].sort((a,b) => b.total_deaths - a.total_deaths);
+
+// Deaths chart
+new Chart(document.getElementById('deathsChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: healthSorted.map(d => d.city),
+    datasets: [{
+      label: 'Premature Deaths (5yr)',
+      data: healthSorted.map(d => d.total_deaths),
+      backgroundColor: healthSorted.map(d => getCityColor(d.city) + 'cc'),
+      borderColor: healthSorted.map(d => getCityColor(d.city)),
+      borderWidth: 1, borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#30363d' }, title: { display: true, text: 'Estimated Deaths' } },
+      y: { grid: { display: false } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+// Admits chart
+const admitsData = [...RAW.health_city].sort((a,b) => b.avg_resp - a.avg_resp);
+new Chart(document.getElementById('admitsChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: admitsData.map(d => d.city),
+    datasets: [
+      {
+        label: 'Respiratory admits',
+        data: admitsData.map(d => d.avg_resp),
+        backgroundColor: '#e8593ccc', borderColor: '#e8593c', borderWidth: 1, borderRadius: 3,
+      },
+      {
+        label: 'Cardiovascular admits',
+        data: admitsData.map(d => d.avg_cardio),
+        backgroundColor: '#3b8bd4cc', borderColor: '#3b8bd4', borderWidth: 1, borderRadius: 3,
+      }
+    ]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { position: 'top' } },
+    scales: {
+      x: { grid: { color: '#30363d' }, title: { display: true, text: 'Admissions per 100k' } },
+      y: { grid: { display: false } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+// Health table
+const healthTableHtml = `
+<table>
+  <thead><tr>
+    <th>City</th><th>Avg PM2.5</th><th>Deaths (5yr)</th><th>Econ Cost</th>
+    <th>Resp. Admits/100k</th><th>Asthma ER/100k</th><th>School Absence</th>
+  </tr></thead>
+  <tbody>
+    ${healthSorted.map(d => `<tr>
+      <td><strong>${d.city}</strong></td>
+      <td style="font-family:var(--mono)">${(RAW.city_summary.find(c=>c.city===d.city)||{}).mean_pm25||'–'}</td>
+      <td style="font-family:var(--mono);color:var(--accent)">${d.total_deaths.toFixed(0)}</td>
+      <td style="font-family:var(--mono)">$${(d.total_econ/1000).toFixed(1)}B</td>
+      <td>${d.avg_resp.toFixed(1)}</td>
+      <td>${d.avg_asthma.toFixed(1)}</td>
+      <td>${d.avg_school_abs.toFixed(1)}%</td>
+    </tr>`).join('')}
+  </tbody>
+</table>`;
+document.getElementById('healthTable').innerHTML = healthTableHtml;
+
+// ══════════════════════════════════════════════════════════════
+// POLICY PAGE
+// ══════════════════════════════════════════════════════════════
+
+const policySorted = [...RAW.policy].sort((a,b) => b.pm25_reduction_pct - a.pm25_reduction_pct);
+
+new Chart(document.getElementById('policyChart').getContext('2d'), {
+  type: 'bar',
+  data: {
+    labels: policySorted.map(d => d.policy.length > 28 ? d.policy.slice(0,26)+'…' : d.policy),
+    datasets: [{
+      label: 'PM2.5 Reduction (%)',
+      data: policySorted.map(d => d.pm25_reduction_pct),
+      backgroundColor: policySorted.map(d => getCityColor(d.city) + 'cc'),
+      borderColor: policySorted.map(d => getCityColor(d.city)),
+      borderWidth: 1, borderRadius: 4,
+    }]
+  },
+  options: {
+    indexAxis: 'y',
+    plugins: { legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` −${ctx.raw}% PM2.5 (${policySorted[ctx.dataIndex].city})` } }
+    },
+    scales: {
+      x: { grid: { color: '#30363d' }, title: { display: true, text: 'PM2.5 Reduction (%)' } },
+      y: { grid: { display: false }, ticks: { font: { size: 11 } } }
+    },
+    responsive: true, maintainAspectRatio: false
+  }
+});
+
+document.getElementById('policyList').innerHTML = policySorted.map(d => `
+  <div class="policy-card">
+    <div>
+      <div class="policy-city">${d.city}</div>
+      <div class="policy-name">${d.policy}</div>
+      <div class="policy-date">Since ${d.start_date}${d.end_date ? ' → ' + d.end_date : ' (ongoing)'}</div>
+    </div>
+    <div class="policy-reduction">−${d.pm25_reduction_pct}% PM2.5</div>
+  </div>`).join('');
+
+// ══════════════════════════════════════════════════════════════
+// EXPLORER PAGE
+// ══════════════════════════════════════════════════════════════
+
+const explorerSelect = document.getElementById('explorerCity');
+cities.forEach(c => explorerSelect.add(new Option(c, c)));
+
+let explorerTrendChart, explorerSeasonChart;
+
+function updateExplorer() {
+  const city = explorerSelect.value;
+  const cs = RAW.city_summary.find(d => d.city === city);
+  const hc = RAW.health_city.find(d => d.city === city);
+
+  // KPI cards
+  document.getElementById('explorerKPIs').innerHTML = `
+    <div class="kpi" style="--kpi-color:${getCityColor(city)}">
+      <div class="kpi-label">Mean PM2.5</div>
+      <div class="kpi-value">${cs.mean_pm25}</div>
+      <div class="kpi-sub">μg/m³ annual average</div>
+      <div class="kpi-trend ${cs.mean_pm25 > 15 ? 'up' : 'down'}">${cs.who_exceed}% above WHO</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#3b8bd4">
+      <div class="kpi-label">Mean AQI</div>
+      <div class="kpi-value">${cs.mean_aqi}</div>
+      <div class="kpi-sub">${cs.pct_good}% Good days</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#e8593c">
+      <div class="kpi-label">5-yr Deaths Est.</div>
+      <div class="kpi-value">${hc.total_deaths.toFixed(0)}</div>
+      <div class="kpi-sub">Premature deaths attributed</div>
+    </div>
+    <div class="kpi" style="--kpi-color:#1d9e75">
+      <div class="kpi-label">Green Cover</div>
+      <div class="kpi-value">${(cs.green_cover*100).toFixed(0)}%</div>
+      <div class="kpi-sub">Pop. ${cs.pop}M · ${cs.country}</div>
+    </div>`;
+
+  document.getElementById('explorerTrendSub').textContent = `${city} — monthly PM2.5 readings`;
+
+  // Trend chart
+  const cityTS = RAW.monthly_ts.filter(d => d.city === city).sort((a,b) => a.ym.localeCompare(b.ym));
+  if (explorerTrendChart) explorerTrendChart.destroy();
+  explorerTrendChart = new Chart(document.getElementById('explorerTrend').getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: cityTS.map(d => d.ym),
+      datasets: [{
+        label: 'PM2.5',
+        data: cityTS.map(d => d.pm25),
+        borderColor: getCityColor(city),
+        backgroundColor: getCityColor(city) + '20',
+        borderWidth: 2,
+        pointRadius: 0, pointHoverRadius: 4,
+        tension: 0.3, fill: true,
+      }, {
+        label: 'WHO (15)',
+        data: cityTS.map(() => 15),
+        borderColor: '#e24b4a', borderDash: [4,3],
+        borderWidth: 1.5, pointRadius: 0, fill: false,
+      }]
+    },
+    options: {
+      plugins: { legend: { position: 'top' } },
+      scales: {
+        x: { grid: { color: '#30363d' }, ticks: { maxTicksLimit: 15, font: { size: 10 } } },
+        y: { grid: { color: '#30363d' }, title: { display: true, text: 'PM2.5 (μg/m³)' } }
+      },
+      responsive: true, maintainAspectRatio: false
+    }
+  });
+
+  // Season chart
+  const seasons = ['Winter','Spring','Summer','Autumn'];
+  const seasonColors = ['#3b8bd4','#1d9e75','#e8593c','#ba7517'];
+  const sVals = seasons.map(s => (RAW.seasonal.find(d => d.city === city && d.season === s) || {}).pm25 || 0);
+  if (explorerSeasonChart) explorerSeasonChart.destroy();
+  explorerSeasonChart = new Chart(document.getElementById('explorerSeason').getContext('2d'), {
+    type: 'radar',
+    data: {
+      labels: seasons,
+      datasets: [{
+        label: city,
+        data: sVals,
+        backgroundColor: getCityColor(city) + '30',
+        borderColor: getCityColor(city),
+        borderWidth: 2, pointBackgroundColor: getCityColor(city),
+      }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        r: {
+          grid: { color: '#30363d' },
+          ticks: { color: '#8b949e', backdropColor: 'transparent', font: { size: 9 } },
+          pointLabels: { color: '#e6edf3', font: { size: 12 } }
+        }
+      },
+      responsive: true, maintainAspectRatio: false
+    }
+  });
+
+  // Category bars
+  const catOrder = ['Good','Moderate','Unhealthy for Sensitive Groups','Unhealthy','Very Unhealthy','Hazardous'];
+  const catColors2 = ['#1d9e75','#8dc728','#ba7517','#e8593c','#e24b4b','#a32d2d'];
+  const cityDist = RAW.cat_dist.filter(d => d.city === city);
+  document.getElementById('explorerCatBars').innerHTML = catOrder.map((cat, i) => {
+    const d = cityDist.find(x => x.aqi_category === cat);
+    const pct = d ? d.pct : 0;
+    return `<div style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+        <span class="aqi-pill ${aqiClass(cat)}">${cat}</span>
+        <span style="font-family:var(--mono);font-size:12px">${pct}%</span>
+      </div>
+      <div style="background:var(--surface2);border-radius:3px;height:8px">
+        <div style="width:${pct}%;height:100%;border-radius:3px;background:${catColors2[i]};transition:width 0.6s ease"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+updateExplorer();
+</script>
+</body>
+</html>

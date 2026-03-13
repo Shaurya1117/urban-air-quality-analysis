@@ -1,0 +1,13 @@
+city,policy,start_date,end_date,pm25_reduction_pct
+Delhi,Odd-Even Vehicle Scheme,2019-11-01,2019-11-15,12
+Delhi,GRAP (Graded Response Plan),2020-10-15,2021-03-01,18
+Beijing,Coal Ban - Residential Heating,2019-09-01,,22
+Beijing,Vehicle Emission Standards VI,2020-07-01,,15
+London,ULEZ Expansion,2021-10-25,,8
+Los Angeles,Zero-Emission Vehicle Mandate,2020-01-01,,10
+Mexico City,Hoy No Circula (expanded),2019-03-01,,9
+São Paulo,Bus Fleet Electrification,2021-06-01,,7
+Cairo,Industrial Emission Standards,2022-01-01,,14
+Tokyo,PM2.5 National Action Plan,2019-01-01,,11
+Paris,Low Emission Zone Expansion,2021-06-01,,7
+Stockholm,Congestion Pricing Enhanced,2020-01-01,,5
