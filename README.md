@@ -1,5 +1,7 @@
 # 🌍 Urban Air Quality & Public Health Impact Analysis
 
+🔴 [Live Dashboard →](https://shaurya1117.github.io/urban-air-quality-analysis/dashboard.html)
+
 > *A comprehensive end-to-end data science project analyzing air pollution patterns across 15 global cities, quantifying health outcomes, and predicting PM2.5 levels using machine learning.*
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-blue)](https://python.org)
